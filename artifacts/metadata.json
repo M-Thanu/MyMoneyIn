@@ -1,0 +1,47 @@
+{
+  "features": [
+    "fund_category",
+    "management_company",
+    "total_nav_reported",
+    "nav_per_unit",
+    "unit_holders",
+    "nav_lag_1m",
+    "return_1m_pct",
+    "nav_lag_3m",
+    "return_3m_pct",
+    "nav_lag_6m",
+    "return_6m_pct",
+    "aspi_ytd_pct",
+    "sp_sl20_ytd_pct",
+    "ccpi_index",
+    "ccpi_yoy_pct",
+    "core_ccpi_index",
+    "core_ccpi_yoy_pct",
+    "tbill_91d_pct",
+    "tbill_182d_pct",
+    "tbill_364d_pct",
+    "sdfr_pct",
+    "slfr_pct",
+    "policy_proxy_pct",
+    "policy_regime",
+    "usd_lkr_avg",
+    "ccpi_index_mom_pct",
+    "core_ccpi_index_mom_pct",
+    "usd_lkr_avg_mom_pct"
+  ],
+  "regression": [
+    "CatBoost depth 5",
+    "LightGBM",
+    1.0
+  ],
+  "classification": [
+    "LightGBM",
+    "CatBoost depth 3",
+    0.8
+  ],
+  "threshold": 0.05,
+  "target": "NAV change t+1 to t+2",
+  "training_last": "2026-02-28 00:00:00",
+  "test_start": "2026-05-31 00:00:00",
+  "limitations": "Research only; publication dates and dividend adjustments unverified"
+}

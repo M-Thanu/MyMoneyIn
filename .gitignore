@@ -1,0 +1,18 @@
+.venv/
+.uv-cache/
+.env
+.env.*
+!.env.example
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.log
+# Local research inputs, pending redistribution verification.
+/*.zip
+/*.ipynb
+/notebooks/*.ipynb
+/data/**/*.csv
+/data/research/
+/artifacts/models.joblib
+/kaggle-publication/
+/publication-staging/

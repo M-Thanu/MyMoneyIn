@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: mymoneyin
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: LOG_LEVEL
+        value: INFO
+      - key: EXPLANATION_CACHE_SIZE
+        value: "64"
