@@ -1,6 +1,6 @@
 # MyMoneyIn MLOps readiness report
 
-Status as of 6 December 2026. Branch `feature/fund-behaviour-volatility`. Everything below was prepared and verified locally. Nothing has been committed, pushed, published or deployed, and no Azure resources exist.
+Status as of 6 December 2026. Branch `feature/fund-behaviour-volatility`, commit `ee93ec1`, pushed and passing GitHub Actions CI. Nothing has been merged into `main`, no container image has been published, nothing has been deployed, and no Azure resources exist.
 
 ## 1. Current repository status
 
@@ -159,12 +159,25 @@ After startup the process used about 139 MiB. Single requests took 0.05–0.06 s
 
 Quartile, decile and percentile analysis is research output (the notebook and the saved CSVs). The API does not serve it, so it is verified by `provenance` rather than through the container.
 
+### GitHub Actions results
+
+Commit `ee93ec1` was pushed to [`feature/fund-behaviour-volatility`](https://github.com/M-Thanu/MyMoneyIn/tree/feature/fund-behaviour-volatility). It triggered [Application CI run 47642527452](https://github.com/M-Thanu/MyMoneyIn/actions/runs/47642527452), which completed with **success** on GitHub-hosted Ubuntu.
+
+| Job | Steps that ran and passed |
+| --- | --- |
+| backend | pip install, `pip check`, Ruff, compile check, unit and production-gate tests |
+| frontend | `npm ci`, ESLint, TypeScript, Vitest, production build, Static Web Apps config present, bundle uses the configured API origin |
+| docker | Image build from the normal build context, code-only and CPU-only image checks, startup with serving disabled (`/live` 200, `/ready` 503, `/api/v1/funds` 503 with `serving_disabled`) |
+
+**Skipped in CI, not passed.** The step "Verify authorized artifacts, datasets, SHAP and real inference when available" reports success because it exits early with a notice: the restricted inputs are not in the repository. Artifact checksums, dataset hashes, SHAP reconstruction, quartile/decile checks, the full backend and research tests, and Playwright browser tests are verified **locally only**, using the commands in section 16. No restricted data was uploaded to make CI pass.
+
+GitHub warns that `actions/checkout@v4` and `actions/setup-python@v5` target the deprecated Node.js 20 runtime and are forced onto Node.js 24. This does not affect the results. Update the action versions in a later change.
+
 ## 12. GitHub readiness
 
-The working tree is ready for review and commit, but nothing was staged or committed. The CI workflow needs no secrets. Before committing:
+The production changes are committed (`ee93ec1`) and pushed to the feature branch; `main` is unchanged. The CI workflow needs no secrets. Still to decide:
 
-- Exclude the stray `tAPI backend and deployment configuration` file.
-- Expect line-ending warnings (LF to CRLF) on Windows; they are harmless.
+- The stray `tAPI backend and deployment configuration` file was left out of the commit and remains local.
 - `render.yaml` still points at the Dockerfile. With the code-only image, a Render service would need authorized mounts and `SERVING_AUTHORIZED=true`, so it stays in a 503 state. Keep it or remove it deliberately.
 
 ## 13. Azure readiness
@@ -244,7 +257,7 @@ cd frontend && PLAYWRIGHT_PORT=5199 VITE_API_URL=http://127.0.0.1:8019 npx playw
 
 ## 17. Recommended next deployment step
 
-Review this diff and commit it to the feature branch, excluding the stray file. Push, and confirm that Application CI passes on GitHub; this is the first real run of the Docker and image-contents jobs on a Linux runner. Then, in parallel:
+Open a pull request from `feature/fund-behaviour-volatility` to `main` for review (do not merge until approved). In parallel:
 
 - Obtain a written answer on UTASL/CBSL redistribution and the permitted audience.
 - Install Azure CLI to compile the Bicep template offline.
