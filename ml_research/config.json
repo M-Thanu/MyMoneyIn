@@ -1,0 +1,53 @@
+{
+  "version": "1.0.0",
+  "seed": 42,
+  "income_category": "OPEN-ENDED INCOME FUNDS",
+  "minimum_return_history": 3,
+  "macro_delay_months": 1,
+  "target_delay_months": 1,
+  "time_decay_half_life_months": 12,
+  "gmm": {
+    "lookback": 6,
+    "fit_date": "2025-10-31",
+    "validation_dates": [
+      "2025-12-31",
+      "2026-03-31",
+      "2026-06-30",
+      "2026-10-31"
+    ],
+    "components": [
+      2,
+      3,
+      4,
+      5
+    ],
+    "selected": 2,
+    "covariance": "full",
+    "n_init": 12,
+    "reg_covar": 0.001
+  },
+  "regression": {
+    "validation_dates": [
+      "2025-03-31",
+      "2025-04-30",
+      "2025-05-31",
+      "2025-06-30"
+    ],
+    "evaluation_dates": [
+      "2025-12-31",
+      "2026-01-31",
+      "2026-04-30",
+      "2026-05-31",
+      "2026-06-30"
+    ],
+    "release_origin": "2026-10-31",
+    "n_estimators": 100,
+    "learning_rate": 0.035,
+    "max_depth": 3,
+    "weights": [
+      0.3333333333333333,
+      0.3333333333333333,
+      0.3333333333333333
+    ]
+  }
+}

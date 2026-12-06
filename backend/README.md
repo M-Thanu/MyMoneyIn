@@ -1,69 +1,49 @@
-# Backend API
+# MyMoneyIn API
 
-See the [project README](../README.md) for setup and deployment. API routes use `/api/v1`, apart from health and documentation.
+Startup instructions are in the [project README](../README.md). Request and response schemas are available through local `/openapi.json`, `/docs` and `/redoc`.
 
-| Method | Route | React use |
+Use `/live` to check whether the process responds and `/ready` to verify the data and model services are ready. In production, provision authorized data and artifacts as read-only runtime inputs. `SERVING_AUTHORIZED` defaults to disabled in production. The image installs `requirements-serving.txt`, a pinned subset of `requirements.txt` without the research-only XGBoost and CatBoost; a test keeps the two pin lists consistent.
+
+| Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/health` | Model, data, market and explanation readiness |
-| GET | `/api/v1/overview` | Fund and category counts and historical coverage |
-| GET | `/api/v1/funds` | Search, filter, sort and paginate latest observations |
-| GET | `/api/v1/funds/categories` | Category filter options |
-| GET | `/api/v1/funds/managers` | Manager filter options |
-| GET | `/api/v1/funds/{fund_id}` | Fund profile and latest eligible date |
-| GET | `/api/v1/funds/{fund_id}/history` | NAV and trailing 1-, 3- and 6-month change series |
-| GET | `/api/v1/funds/{fund_id}/observation-dates` | Exact eligible prediction dates |
-| POST | `/api/v1/predict` | Predict future NAV change and downside score |
-| POST | `/api/v1/explain` | Load local SHAP when requested in the interface |
-| POST | `/api/v1/compare` | Compare 2?5 funds at a shared month with indexed NAV history |
-| GET | `/api/v1/market` | Latest macroeconomic and benchmark observations |
-| GET | `/api/v1/market/history` | Market charts with source references |
-| GET | `/api/v1/models` | Components, weights, split dates, features and hashes |
-| GET | `/api/v1/metrics` | Held-out evaluation rows and baseline comparisons |
-| GET | `/api/v1/dataset` | Dataset dimensions, gaps, missingness, and source manifest |
+| GET | `/health` | Startup and model readiness |
+| GET | `/api/v1/overview` | Data coverage and service summary |
+| GET | `/api/v1/funds` | Filtered and paginated fund observations |
+| GET | `/api/v1/funds/categories` | Fund categories |
+| GET | `/api/v1/funds/managers` | Management companies |
+| GET | `/api/v1/funds/{fund_id}` | Fund detail and current eligibility |
+| GET | `/api/v1/funds/{fund_id}/history` | Observed NAV and trailing changes |
+| GET | `/api/v1/funds/{fund_id}/observation-dates` | Legacy panel observation-date availability |
+| GET | `/api/v1/funds/{fund_id}/profile` | GMM profile, historical features and membership probabilities |
+| GET | `/api/v1/funds/{fund_id}/peers` | Same-date historical profile, group medians and up to five closest funds in the fitted scaler's feature space |
+| GET | `/api/v1/funds/{fund_id}/volatility-history` | Rolling volatility and drawdown |
+| GET | `/api/v1/clusters` | GMM snapshot and member data, optionally for an exact observation date |
+| GET | `/api/v1/clusters/observation-dates` | Available profile dates |
+| GET | `/api/v1/clusters/metrics` | Configuration and stability metrics |
+| GET | `/api/v1/clusters/{cluster_id}/funds` | Member funds in one profile |
+| GET | `/api/v1/volatility/funds` | Eligible open-ended income funds and dates |
+| GET | `/api/v1/volatility/observation-dates` | Supported dates, optionally filtered by fund |
+| GET | `/api/v1/volatility/metrics` | Chronological validation, historical evaluation and global SHAP |
+| POST | `/api/v1/volatility/predict` | ML and EWMA estimates, forecast window, history and interpretation |
+| POST | `/api/v1/volatility/explain` | Exact prediction, signed SHAP contributions and reconstruction check |
+| POST | `/api/v1/volatility/compare` | Compare forecasts for two to five eligible income funds at an exact shared date |
+| POST | `/api/v1/compare` | Compare historical characteristics and indexed NAV for two to five funds |
+| GET | `/api/v1/market` | Latest market and economic values |
+| GET | `/api/v1/market/history` | Market history and source references |
+| GET | `/api/v1/models` | Active model metadata, research alternatives and artifact hashes |
+| GET | `/api/v1/dataset` | Dataset dimensions, missingness and provenance |
 
-Example lookup:
-
-```http
-GET /api/v1/funds?search=arpico&page=1&page_size=20&sort_by=nav_per_unit&sort_order=desc
-```
-
-Use the returned `fund_id` as a stable key. Send an optional ISO date to predict or compare. Including a date requires an exact eligible observation. Use inclusive `start_date` / `end_date` filters for histories.
-
-```json
-{"fund_id":"arpicoataraxiacmtcashmanagementtrust","observation_date":"2026-10-31"}
-```
-
-The response includes the observation month-end, November 30 and December 31 forecast boundaries, `regression_nav_change_pct`, `classification_downside_score`, the decision and cutoff, component outputs and weights, and data freshness and limitations. A zero-weight component has a null output.
-
-Abbreviated response from the supplied models for the example observation:
+Send JSON to the forecast or SHAP endpoints:
 
 ```json
-{
-  "fund_id": "arpicoataraxiacmtcashmanagementtrust",
-  "observation_date": "2026-10-31",
-  "forecast_start_date": "2026-11-30",
-  "forecast_end_date": "2026-12-31",
-  "regression_nav_change_pct": 0.41639343827225916,
-  "classification_downside_score": 0.007797024973630601,
-  "classification_decision_threshold": 0.05,
-  "predicted_downside_event": false
-}
+{"fund_id":"asiasecuritiesdynamicincomefund","observation_date":"2026-10-31"}
 ```
 
-For SHAP, send the same body plus `"task":"regression"` or `"task":"classification"`. Display the absolute leading contributions from the sorted list, their units, and the additivity error. A successful HTTP response may carry `status: "unavailable"` when the explanation cannot be verified. Early observations may have insufficient prior training examples. Retrospective predictions still use the exported model, which was fitted on the full training partition.
+Omitting the date uses the most recent eligible release for the fund. Comparison accepts a `fund_ids` array and `observation_date` (required for the volatility comparison). Dates use ISO YYYY-MM-DD. A bad identifier, date or unsupported fund returns a JSON error with `detail`. Review the scoped date endpoints before submitting a prediction. Volatility is expressed in percentage points of monthly NAV change. The past and future volatility windows each use three monthly changes. The future window uses returns ending at t+2, t+3 and t+4, after a t+1 buffer.
 
-Compare with `{"fund_ids":["<first ID>","<second ID>"]}`. Charts use dates shared by all selected funds at or before the prediction month. Each fund starts at 100. Handle comparison warnings and show missing values as gaps. GET routes return 404 for unknown funds, 422 for invalid input and 503 when a required service is unavailable. Requested unavailable prediction dates return 404. Comparison without a common eligible date returns 422.
-
-## Environment
-
-| Variable | Meaning |
-| --- | --- |
-| `DATA_DIR` | Root containing `processed/`, `documentation/`, and `research/training_table.csv` |
-| `ARTIFACT_DIR` | Directory containing the trusted local exported files |
-| `APP_ENV` | `development` allows the default localhost React origins |
-| `ALLOWED_ORIGINS` | Comma-delimited explicit CORS origins |
-| `LOG_LEVEL` | Python log level, default `INFO` |
-| `EXPLANATION_CACHE_SIZE` | Number of explanation entries, 0?256, default 64 |
-| `PORT` | HTTP listen port used by the deployment command |
-
-Export variables in the shell or set them on the host. The provided example lists the supported variables. The request API accepts fund IDs and dates. Artifact paths are configured by the operator. Only load the supplied trusted export. The export contains four fitted CatBoost and LightGBM pipelines. The backend pins their original package versions. Interpret, APLR, and NGBoost were notebook experiment dependencies and are omitted from the serving environment.
+```powershell
+.venv/Scripts/python scripts/smoke_test.py
+.venv/Scripts/python -m pytest backend/tests ml_research/tests -q
+.venv/Scripts/ruff check backend scripts ml_research
+.venv/Scripts/python -m pip check
+```

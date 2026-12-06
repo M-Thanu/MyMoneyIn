@@ -74,3 +74,37 @@ export function useDebounced(value: string, delay = 300) {
   }, [value, delay]);
   return debounced;
 }
+
+export const useClusterDates = () =>
+  useQuery({
+    queryKey: ["cluster-dates"],
+    queryFn: ({ signal }) => api.clusterDates(signal),
+  });
+export const useClusters = (date?: string) =>
+  useQuery({
+    queryKey: ["clusters", date],
+    queryFn: ({ signal }) => api.clusters(date, signal),
+  });
+export const useClusterMetrics = () =>
+  useQuery({
+    queryKey: ["cluster-metrics"],
+    queryFn: ({ signal }) => api.clusterMetrics(signal),
+  });
+export const useProfile = (id: string, date?: string) =>
+  useQuery({
+    queryKey: ["profile", id, date],
+    queryFn: ({ signal }) => api.profile(id, date, signal),
+    retry: false,
+  });
+export const useVolatilityHistory = (id: string) =>
+  useQuery({
+    queryKey: ["volatility-history", id],
+    queryFn: ({ signal }) => api.volatilityHistory(id, signal),
+  });
+export const useForecastFunds = () =>
+  useQuery({
+    queryKey: ["forecast-funds"],
+    queryFn: ({ signal }) => api.forecastFunds(signal),
+  });
+export const useForecastComparison = () =>
+  useMutation({ mutationFn: api.forecastComparison });

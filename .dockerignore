@@ -1,10 +1,8 @@
-.venv
-.uv-cache
-.git
-**/__pycache__
-**/.pytest_cache
-**/.ruff_cache
-*.zip
-*.ipynb
-**/.env
-*.log
+# Code-only build context. Data, artifacts, notebooks, archives and tests are never sent.
+**
+!backend/Dockerfile
+!backend/requirements-serving.txt
+!backend/app/
+backend/app/**/__pycache__
+!ml_research/*.py
+!ml_research/config.json

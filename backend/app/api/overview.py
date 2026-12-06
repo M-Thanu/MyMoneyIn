@@ -11,7 +11,17 @@ router = APIRouter(tags=["Overview"])
 def overview(request: Request, data=Depends(get_data)):
     return {
         **data.coverage(),
-        "model_available": request.app.state.model is not None,
-        "methodology": "Historical fund and economic observations feed fitted tree ensembles.",
+        "model_available": request.app.state.volatility is not None
+        and request.app.state.profiles is not None,
+        "methodology": "Historical fund behaviour profiling and income-fund volatility forecasting.",
+        "clustering_funds": request.app.state.profiles.at()["eligible_count"]
+        if request.app.state.profiles
+        else None,
+        "income_funds": sum(
+            request.app.state.volatility.release_date in item["dates"]
+            for item in request.app.state.volatility.funds
+        )
+        if request.app.state.volatility
+        else None,
         "limitations": LIMITATIONS,
     }

@@ -33,9 +33,12 @@ def funds(
 ):
     frame = data.latest
     if search.strip():
-        frame = frame[
-            frame.fund_name.str.contains(search.strip(), case=False, regex=False)
-        ]
+        matches = frame.fund_name.str.contains(
+            search.strip(), case=False, regex=False, na=False
+        ) | frame.management_company.str.contains(
+            search.strip(), case=False, regex=False, na=False
+        )
+        frame = frame[matches]
     for column, value in (("fund_category", category), ("management_company", manager)):
         if value is not None:
             frame = frame[frame[column].str.casefold() == value.strip().casefold()]

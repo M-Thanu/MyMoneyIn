@@ -1,10 +1,15 @@
-name: Backend CI
+name: Application CI
 on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
+# Cancel superseded runs on the same branch to stay within free runner minutes.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   backend:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     env:
       PYTHONPATH: backend
     steps:
@@ -15,20 +20,65 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements*.txt
       - run: python -m pip install -r backend/requirements-dev.txt
-      - run: ruff check backend scripts
-      - run: python -m compileall -q backend scripts
-      - run: python -m pytest backend/tests/test_utils.py -q
-      - name: Check for authorized research inputs
-        id: fixtures
-        shell: bash
+      - run: pip check
+      - run: ruff check backend scripts ml_research
+      - run: python -m compileall -q backend scripts ml_research
+      - run: python -m pytest backend/tests/test_utils.py backend/tests/test_production_gate.py -q
+      - name: Verify authorized artifacts, datasets, SHAP and real inference when available
         run: |
-          if [[ -f artifacts/models.joblib && -f data/processed/integrated_fund_panel.csv && -f data/research/training_table.csv ]]; then
-            echo "available=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "available=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Real-artifact tests require authorized local inputs or a private CI checkout containing the inputs."
+          if [[ ! -f artifacts/behaviour_volatility/application/manifest.json ]]; then
+            echo "::notice::Artifact, dataset-hash, SHAP, quartile/decile and browser checks require authorized local inputs. No restricted data is stored in or uploaded to this workflow."
+            exit 0
           fi
-      - if: github.event_name != 'pull_request' && steps.fixtures.outputs.available == 'true'
-        run: python scripts/verify_artifacts.py
-      - if: github.event_name != 'pull_request' && steps.fixtures.outputs.available == 'true'
-        run: python -m pytest backend/tests/test_backend.py -q
+          python -m ml_research.provenance
+          python -m pytest backend/tests ml_research/tests -q
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+        env:
+          VITE_API_URL: https://api.example.invalid
+      - run: test -f dist/staticwebapp.config.json
+      - name: Production bundle uses only the configured API origin
+        run: grep -q "api.example.invalid" dist/assets/*.js
+      # Playwright journeys (npm run test:e2e) need the authorized API and data, so they run locally only.
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f backend/Dockerfile -t mymoneyin-ci .
+      - name: Image is code-only and CPU-only
+        run: |
+          docker run --rm --entrypoint sh mymoneyin-ci -c '
+            set -e
+            test "$(id -u)" = 10001
+            test ! -e /inputs && test ! -e /srv/mymoneyin/data && test ! -e /srv/mymoneyin/artifacts
+            test ! -e /srv/mymoneyin/ml_research/archive && test ! -e /srv/mymoneyin/ml_research/tests
+            test -z "$(find /srv/mymoneyin -type f ! -name "*.py" ! -name config.json ! -name requirements-serving.txt)"
+            python -c "import importlib.util as u, sys; sys.exit(any(u.find_spec(m) for m in (\"xgboost\", \"catboost\", \"nvidia\")))"
+          '
+          docker image inspect mymoneyin-ci --format 'Image size: {{.Size}} bytes'
+      - name: Verify image starts with data serving blocked
+        run: |
+          docker run -d --name mymoneyin-ci -p 127.0.0.1:8000:8000 mymoneyin-ci
+          curl -fsS --retry 20 --retry-all-errors --retry-delay 2 http://127.0.0.1:8000/live
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/ready)" = 503
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/api/v1/funds)" = 503
+          curl -s http://127.0.0.1:8000/api/v1/funds | grep -q '"code":"serving_disabled"'
+      - if: always()
+        run: docker logs mymoneyin-ci || true

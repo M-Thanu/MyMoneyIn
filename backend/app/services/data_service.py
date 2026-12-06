@@ -34,11 +34,9 @@ PUBLIC = (
 TARGET = "Percentage change in month-end NAV per unit from t+1 to t+2, using month t observations."
 EVENT = "The forecast-period NAV per unit change is less than or equal to -2%."
 LIMITATIONS = [
-    "Experimental research on NAV per unit. Dividend-adjusted total returns may differ.",
+    "Reported NAV changes may differ from dividend-adjusted total returns.",
     "Original publication dates, possible revisions, and dividend adjustments are unverified.",
     "Historical records do not verify that a fund is currently active.",
-    "The downside score has no verified probability calibration.",
-    "The regression test R-squared is negative and reliability is limited.",
 ]
 
 

@@ -1,20 +1,19 @@
 from .data_service import InvalidRequest
 
 
-def compare(data, predictions, fund_ids, observed):
+def compare(data, fund_ids, observed):
     histories = {fund_id: data.group(fund_id) for fund_id in fund_ids}
-    eligible_dates = [
-        set(data.eligible_groups.get(fund_id, data.eligible.iloc[:0]).date)
-        for fund_id in fund_ids
-    ]
-    shared = set.intersection(*eligible_dates)
-    if observed is None:
-        if not shared:
-            raise InvalidRequest(
-                "Selected funds have no common eligible observation date"
-            )
-        observed = max(shared)
-    results = [predictions.predict(fund_id, observed) for fund_id in fund_ids]
+    shared = set.intersection(
+        *(
+            set(history.loc[history.nav_per_unit.gt(0), "date"])
+            for history in histories.values()
+        )
+    )
+    if not shared:
+        raise InvalidRequest("Selected funds have no common observed NAV date.")
+    observed = observed or max(shared)
+    if observed not in shared:
+        raise InvalidRequest("Selected funds require a common observed NAV date.")
     series = {}
     for fund_id, history in histories.items():
         values = history[history.nav_per_unit.gt(0) & (history.date <= observed)]
@@ -28,14 +27,12 @@ def compare(data, predictions, fund_ids, observed):
         else ["Fewer than two shared historical NAV observations."]
     )
     funds = []
-    for prediction in results:
-        fund_id = prediction["fund_id"]
+    for fund_id in fund_ids:
         values = series[fund_id]
-        row = data.observation(fund_id, observed)
+        row = histories[fund_id].loc[lambda frame: frame.date.eq(observed)]
         funds.append(
             {
                 "fund": data.fund_records(row)[0],
-                "prediction": prediction,
                 "normalized_nav": [
                     {
                         "date": day,

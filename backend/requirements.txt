@@ -9,3 +9,4 @@ joblib==1.6.0
 fastapi==0.115.12
 pydantic==2.11.4
 uvicorn==0.34.2
+xgboost==3.1.3

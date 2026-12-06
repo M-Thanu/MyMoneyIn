@@ -42,10 +42,9 @@ describe("financial presentation", () => {
     );
     expect(screen.getByText("-0.64%")).toBeVisible();
     expect(screen.getByText("LKR 0.00")).toBeVisible();
-    expect(screen.getByRole("link", { name: "Analyze Fund" })).toHaveAttribute(
-      "href",
-      "/funds/sample",
-    );
+    expect(
+      screen.getByRole("link", { name: "View Fund Details" }),
+    ).toHaveAttribute("href", "/funds/sample");
   });
   it("exposes a chart summary and keeps missing months as gaps", () => {
     const months = monthSeries([

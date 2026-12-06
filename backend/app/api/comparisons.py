@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends
 
-from ..dependencies import get_data, get_predictions
+from ..dependencies import get_data
 from ..schemas.comparison import Comparison, ComparisonRequest
 from ..services.comparison_service import compare
 
@@ -11,6 +11,5 @@ router = APIRouter(tags=["Comparisons"])
 def comparison(
     body: ComparisonRequest,
     data=Depends(get_data),
-    predictions=Depends(get_predictions),
 ):
-    return compare(data, predictions, body.fund_ids, body.observation_date)
+    return compare(data, body.fund_ids, body.observation_date)

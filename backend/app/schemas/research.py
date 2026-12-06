@@ -5,31 +5,17 @@ from pydantic import BaseModel
 from .fund import Coverage
 
 
-class ModelComponent(BaseModel):
-    model: str
-    weight: float
+class ModelOverview(BaseModel):
+    name: str
+    version: str
+    features: list[str]
 
 
 class Models(BaseModel):
-    features: list[str]
-    regression: list[ModelComponent]
-    classification: list[ModelComponent]
-    threshold: float
-    training_last: date
-    test_start: date
+    profiling: ModelOverview
+    volatility: ModelOverview
+    selection: str
     target_definition: str
-    downside_event_definition: str
-    version: str
-    sha256: dict[str, str]
-    limitations: list[str]
-    notes: list[str]
-
-
-class Metrics(BaseModel):
-    records: list[dict[str, str | float | None]]
-    test_start: date
-    test_end: date | None
-    notes: list[str]
 
 
 class Dataset(Coverage):

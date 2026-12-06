@@ -16,3 +16,11 @@ __pycache__/
 /artifacts/models.joblib
 /kaggle-publication/
 /publication-staging/
+/.mlops/
+/mlruns/
+/mlartifacts/
+*.sqlite
+*.sqlite3
+*.pem
+*.pfx
+*.key
