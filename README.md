@@ -4,6 +4,8 @@
 
 The [final refinement report](MYMONEYIN_FINAL_REFINEMENT_REPORT.md) covers the interactive home-page clustering, Discover Funds dashboard and dedicated forecasting workflow.
 
+The [MLOps readiness report](MYMONEYIN_MLOPS_READINESS_REPORT.md) documents local MLflow, the code-only container, CI, and the inactive Azure release templates.
+
 ## Run locally
 
 Use Python 3.12 and Node.js 22.12 or later. From the repository root in PowerShell:

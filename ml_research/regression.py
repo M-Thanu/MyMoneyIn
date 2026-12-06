@@ -5,7 +5,6 @@ from itertools import product
 
 import numpy as np
 import pandas as pd
-from catboost import CatBoostRegressor
 from lightgbm import LGBMRegressor
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
@@ -16,7 +15,6 @@ from sklearn.metrics import (
     r2_score,
 )
 from sklearn.preprocessing import OneHotEncoder
-from xgboost import XGBRegressor
 
 from .features import CATEGORY, CONFIG, EXPANDED, ORIGINAL
 
@@ -130,10 +128,15 @@ def fit(spec, train, origin):
             **params, num_leaves=7, min_child_samples=10, verbosity=-1
         )
     elif spec.algorithm == "xgboost":
+        # Lazy imports let serving load LightGBM releases without research-only libraries.
+        from xgboost import XGBRegressor
+
         estimator = XGBRegressor(
             **params, objective="reg:squarederror", tree_method="hist"
         )
     else:
+        from catboost import CatBoostRegressor
+
         estimator = CatBoostRegressor(
             iterations=params["n_estimators"],
             learning_rate=params["learning_rate"],

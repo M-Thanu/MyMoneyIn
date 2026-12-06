@@ -2,6 +2,8 @@
 
 Startup instructions are in the [project README](../README.md). Request and response schemas are available through local `/openapi.json`, `/docs` and `/redoc`.
 
+Use `/live` to check whether the process responds and `/ready` to verify the data and model services are ready. In production, provision authorized data and artifacts as read-only runtime inputs. `SERVING_AUTHORIZED` defaults to disabled in production. The image installs `requirements-serving.txt`, a pinned subset of `requirements.txt` without the research-only XGBoost and CatBoost; a test keeps the two pin lists consistent.
+
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/health` | Startup and model readiness |

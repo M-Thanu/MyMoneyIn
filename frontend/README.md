@@ -32,3 +32,5 @@ npm run test:e2e
 ```
 
 Regenerate the API types while FastAPI is running on port 8000. Browser tests require Chrome (or a compatible installed Playwright channel set through `PLAYWRIGHT_CHANNEL`) and an API with authorized research artifacts and data. Tests write screenshots to `test-results/screenshots/`. Vercel uses `dist/` as the output and the provided route rewrite for deep links.
+
+The Azure Static Web Apps build also uses `dist/`. Vite copies `public/staticwebapp.config.json` into that directory for deep-link routing. Set `VITE_API_URL` to the approved HTTPS API origin before building.

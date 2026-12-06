@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { ArrowUpRight, Menu, Sprout, X } from "lucide-react";
 import { motion } from "motion/react";
 import { comparisonLink, toggleFund, useJourney } from "../../hooks/journey";
+import { StartingNotice } from "../common/StartingNotice";
 const links = [
   ["/", "Home"],
   ["/funds", "Discover Funds"],
@@ -123,6 +124,7 @@ export function Layout() {
         animate={{ opacity: 1 }}
         transition={{ duration: 0.22 }}
       >
+        <StartingNotice />
         <Suspense
           fallback={
             <div className="wrap content" role="status">

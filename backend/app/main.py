@@ -16,6 +16,7 @@ from .api import (
     overview,
     research,
 )
+from .dependencies import ServingDisabled
 from .schemas.fund import Health
 from .services.data_service import DataService, InvalidRequest, NotFound
 from .services.intelligence import ProfileService, VolatilityService, check, digest
@@ -38,6 +39,11 @@ def load(name, factory, *args):
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     state = app.state
+    if not config.SERVING_AUTHORIZED:
+        state.data = state.market = state.profiles = state.volatility = None
+        LOGGER.info("serving_disabled approval_required")
+        yield
+        return
     state.data = load("data", DataService, config.DATA_DIR)
     state.market = load("market", MarketService, config.DATA_DIR)
     folder = config.ARTIFACT_DIR / "behaviour_volatility"
@@ -88,6 +94,12 @@ for route in (
     app.include_router(route.router, prefix="/api/v1")
 
 
+@app.get("/live")
+def live():
+    return {"status": "ok"}
+
+
+@app.get("/ready", response_model=Health, responses={503: {"model": Health}})
 @app.get("/health", response_model=Health, responses={503: {"model": Health}})
 def health(request: Request):
     state = request.app.state
@@ -101,6 +113,18 @@ def health(request: Request):
     return JSONResponse(
         {"status": "ok" if ready else "degraded", **readiness},
         status_code=200 if ready else 503,
+    )
+
+
+@app.exception_handler(ServingDisabled)
+async def serving_disabled(request: Request, error: ServingDisabled):
+    # The stable code lets clients tell a deliberate shutdown from a cold start.
+    return JSONResponse(
+        {
+            "detail": "Data serving is not enabled for this deployment.",
+            "code": "serving_disabled",
+        },
+        status_code=503,
     )
 
 
