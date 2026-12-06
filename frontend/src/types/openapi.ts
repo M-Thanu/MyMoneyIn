@@ -123,24 +123,160 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/predict": {
+    "/api/v1/clusters": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Clusters */
+        get: operations["clusters_api_v1_clusters_get"];
         put?: never;
-        /** Predict */
-        post: operations["predict_api_v1_predict_post"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/explain": {
+    "/api/v1/clusters/observation-dates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cluster Dates */
+        get: operations["cluster_dates_api_v1_clusters_observation_dates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clusters/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cluster Metrics */
+        get: operations["cluster_metrics_api_v1_clusters_metrics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clusters/{cluster_id}/funds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cluster Funds */
+        get: operations["cluster_funds_api_v1_clusters__cluster_id__funds_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/funds/{fund_id}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Profile */
+        get: operations["profile_api_v1_funds__fund_id__profile_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/funds/{fund_id}/volatility-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Historical Volatility */
+        get: operations["historical_volatility_api_v1_funds__fund_id__volatility_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/funds/{fund_id}/peers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Peers */
+        get: operations["peers_api_v1_funds__fund_id__peers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/volatility/funds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Volatility Funds */
+        get: operations["volatility_funds_api_v1_volatility_funds_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/volatility/observation-dates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Volatility Dates */
+        get: operations["volatility_dates_api_v1_volatility_observation_dates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/volatility/predict": {
         parameters: {
             query?: never;
             header?: never;
@@ -149,8 +285,59 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Explain */
-        post: operations["explain_api_v1_explain_post"];
+        /** Forecast */
+        post: operations["forecast_api_v1_volatility_predict_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/volatility/explain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Explanation */
+        post: operations["explanation_api_v1_volatility_explain_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/volatility/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Forecast Comparison */
+        post: operations["forecast_comparison_api_v1_volatility_compare_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/volatility/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Volatility Metrics */
+        get: operations["volatility_metrics_api_v1_volatility_metrics_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -225,23 +412,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/metrics": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Metrics */
-        get: operations["metrics_api_v1_metrics_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/dataset": {
         parameters: {
             query?: never;
@@ -280,6 +450,38 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** BehaviourPoint */
+        BehaviourPoint: {
+            /** Fund Id */
+            fund_id: string;
+            /** Fund Name */
+            fund_name: string;
+            /** Category */
+            category: string;
+            /** Manager */
+            manager: string;
+            /** Cluster Id */
+            cluster_id: number;
+            /** Cluster Name */
+            cluster_name: string;
+            /** Membership */
+            membership: {
+                [key: string]: number;
+            };
+            /** Mean Return Pct */
+            mean_return_pct: number;
+            /** Volatility Pp */
+            volatility_pp: number;
+            /** Drawdown Pct */
+            drawdown_pct: number;
+            /**
+             * Observation Date
+             * Format: date
+             */
+            observation_date: string;
+            /** Model Version */
+            model_version: string;
+        };
         /** Benchmark */
         Benchmark: {
             /**
@@ -296,10 +498,74 @@ export interface components {
             /** Source Page */
             source_page: number | null;
         };
+        /** ClusterMetric */
+        ClusterMetric: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Fit Snapshot */
+            fit_snapshot: boolean;
+            /** Components */
+            components: number;
+            /** N */
+            n: number;
+            /** Aic */
+            aic: number;
+            /** Bic */
+            bic: number;
+            /** Silhouette */
+            silhouette?: number | null;
+            /** Davies Bouldin */
+            davies_bouldin?: number | null;
+            /** Calinski Harabasz */
+            calinski_harabasz?: number | null;
+        };
+        /** ClusterSnapshot */
+        ClusterSnapshot: {
+            /**
+             * Observation Date
+             * Format: date
+             */
+            observation_date: string;
+            /** Version */
+            version: string;
+            /** Eligible Count */
+            eligible_count: number;
+            /** Eligibility */
+            eligibility: string;
+            /** Clusters */
+            clusters: components["schemas"]["ClusterSummary"][];
+            /** Funds */
+            funds: components["schemas"]["BehaviourPoint"][];
+        };
+        /** ClusterSummary */
+        ClusterSummary: {
+            /** Cluster Id */
+            cluster_id: number;
+            /** Name */
+            name: string;
+            /** Size */
+            size: number;
+            /** Median Volatility Pp */
+            median_volatility_pp: number;
+            /** Median Return Pct */
+            median_return_pct: number;
+            /** Median Drawdown Pct */
+            median_drawdown_pct: number;
+            /** Categories */
+            categories: {
+                [key: string]: number;
+            };
+            /** Managers */
+            managers: {
+                [key: string]: number;
+            };
+        };
         /** ComparedFund */
         ComparedFund: {
             fund: components["schemas"]["FundRecord"];
-            prediction: components["schemas"]["Prediction"];
             /** Normalized Nav */
             normalized_nav: components["schemas"]["IndexPoint"][];
         };
@@ -323,34 +589,6 @@ export interface components {
             fund_ids: string[];
             /** Observation Date */
             observation_date?: string | null;
-        };
-        /** Component */
-        Component: {
-            /** Model */
-            model: string;
-            /** Weight */
-            weight: number;
-            /** Output */
-            output: number | null;
-        };
-        /** Contribution */
-        Contribution: {
-            /** Feature */
-            feature: string;
-            /** Observed Value */
-            observed_value: string | number | null;
-            /** Contribution */
-            contribution: number;
-            /**
-             * Units
-             * @enum {string}
-             */
-            units: "percentage_points" | "classification_score";
-            /**
-             * Direction
-             * @enum {string}
-             */
-            direction: "increase" | "decrease" | "neutral";
         };
         /** Dataset */
         Dataset: {
@@ -397,85 +635,155 @@ export interface components {
             /** Limitations */
             limitations: string[];
         };
-        /** Explanation */
-        Explanation: {
+        /** EvaluationRow */
+        EvaluationRow: {
+            /** Date */
+            date: string;
+            /** Model */
+            model: string;
+            /** N */
+            n: number;
+            /** Mae */
+            mae: number;
+            /** Mse */
+            mse: number;
+            /** Rmse */
+            rmse: number;
+            /** R2 */
+            r2: number | null;
+            /** Median Absolute Error */
+            median_absolute_error: number;
+            /** Bias */
+            bias: number;
+            /** Target Std */
+            target_std: number;
+            /** Rmse Improvement Vs Historical Median Pct */
+            rmse_improvement_vs_historical_median_pct: number | null;
+            /** Rmse Improvement Vs Persistence Pct */
+            rmse_improvement_vs_persistence_pct: number | null;
+            /** Rmse Improvement Vs Ewma Pct */
+            rmse_improvement_vs_ewma_pct: number | null;
+        };
+        /** FeatureContribution */
+        FeatureContribution: {
+            /** Feature */
+            feature: string;
+            /** Label */
+            label: string;
+            /** Feature Value */
+            feature_value: number | string | null;
+            /** Contribution Pp */
+            contribution_pp: number;
+            /** Direction */
+            direction: string;
+        };
+        /** Forecast */
+        Forecast: {
             /** Fund Id */
             fund_id: string;
+            /** Fund Name */
+            fund_name: string;
+            /** Fund Category */
+            fund_category: string;
             /**
              * Observation Date
              * Format: date
              */
             observation_date: string;
             /**
-             * Task
-             * @enum {string}
+             * Buffer Month
+             * Format: date
              */
-            task: "regression" | "classification";
+            buffer_month: string;
             /**
-             * Units
-             * @enum {string}
+             * Forecast Start
+             * Format: date
              */
-            units: "percentage_points" | "classification_score";
+            forecast_start: string;
             /**
-             * Status
+             * Forecast End
+             * Format: date
+             */
+            forecast_end: string;
+            /** Historical Volatility Pp */
+            historical_volatility_pp: number;
+            /** Predicted Volatility Pp */
+            predicted_volatility_pp: number;
+            /** Difference Pp */
+            difference_pp: number;
+            /** Relative Change Pct */
+            relative_change_pct: number | null;
+            /**
+             * Direction
              * @enum {string}
              */
-            status: "available" | "unavailable";
-            /** Base Value */
-            base_value: number | null;
-            /** Prediction */
-            prediction: number | null;
-            /** Additivity Error */
-            additivity_error: number | null;
-            /** Background Rows */
-            background_rows: number;
-            /** Contributions */
-            contributions: components["schemas"]["Contribution"][];
+            direction: "increase" | "decrease" | "similar";
+            /** Ewma Volatility Pp */
+            ewma_volatility_pp: number;
+            /** Ml Minus Ewma Pp */
+            ml_minus_ewma_pp: number;
             /** Model Version */
             model_version: string;
-            /** Method */
-            method: string;
-            /** Limitations */
-            limitations: string[];
-            /** Reason */
-            reason?: string | null;
+            /** Model Name */
+            model_name: string;
+            /** Historical Demonstration */
+            historical_demonstration: boolean;
+            /** Evaluation */
+            evaluation: {
+                [key: string]: number | string | null;
+            };
+            /** Missing Features */
+            missing_features: string[];
+            /** Economic Reference Date */
+            economic_reference_date: string | null;
+            /** Reconstructed Reference */
+            reconstructed_reference: boolean;
+            /** Eligibility */
+            eligibility: string;
+            /** Interpretation */
+            interpretation: string;
+            /** History */
+            history: components["schemas"]["VolatilityPoint"][];
         };
-        /** ExplanationRequest */
-        ExplanationRequest: {
-            /** Fund Id */
-            fund_id: string;
+        /** ForecastComparison */
+        ForecastComparison: {
             /**
              * Observation Date
              * Format: date
              */
             observation_date: string;
-            /**
-             * Task
-             * @enum {string}
-             */
-            task: "regression" | "classification";
+            /** Forecasts */
+            forecasts: components["schemas"]["Forecast"][];
+            /** Nav History */
+            nav_history: {
+                [key: string]: components["schemas"]["FundRecord"][];
+            };
         };
-        /** Freshness */
-        Freshness: {
+        /** ForecastComparisonRequest */
+        ForecastComparisonRequest: {
+            /** Fund Ids */
+            fund_ids: string[];
             /**
-             * Latest Dataset Observation Date
+             * Observation Date
              * Format: date
              */
-            latest_dataset_observation_date: string;
-            /**
-             * Latest Eligible Fund Observation Date
-             * Format: date
-             */
-            latest_eligible_fund_observation_date: string;
-            /** Observation After Training */
-            observation_after_training: boolean;
-            /**
-             * Training Last Observation Date
-             * Format: date
-             */
-            training_last_observation_date: string;
-            /** Historical Dataset */
-            historical_dataset: boolean;
+            observation_date: string;
+        };
+        /** ForecastFund */
+        ForecastFund: {
+            /** Fund Id */
+            fund_id: string;
+            /** Name */
+            name: string;
+            /** Dates */
+            dates: string[];
+        };
+        /** ForecastRequest */
+        ForecastRequest: {
+            /** Fund Id */
+            fund_id: string;
+            /** Observation Date */
+            observation_date?: string | null;
         };
         /** FundDetail */
         FundDetail: {
@@ -635,63 +943,23 @@ export interface components {
             /** Notes */
             notes: string[];
         };
-        /** Metrics */
-        Metrics: {
-            /** Records */
-            records: {
-                [key: string]: string | number | null;
-            }[];
-            /**
-             * Test Start
-             * Format: date
-             */
-            test_start: string;
-            /** Test End */
-            test_end: string | null;
-            /** Notes */
-            notes: string[];
-        };
-        /** ModelComponent */
-        ModelComponent: {
-            /** Model */
-            model: string;
-            /** Weight */
-            weight: number;
+        /** ModelOverview */
+        ModelOverview: {
+            /** Name */
+            name: string;
+            /** Version */
+            version: string;
+            /** Features */
+            features: string[];
         };
         /** Models */
         Models: {
-            /** Features */
-            features: string[];
-            /** Regression */
-            regression: components["schemas"]["ModelComponent"][];
-            /** Classification */
-            classification: components["schemas"]["ModelComponent"][];
-            /** Threshold */
-            threshold: number;
-            /**
-             * Training Last
-             * Format: date
-             */
-            training_last: string;
-            /**
-             * Test Start
-             * Format: date
-             */
-            test_start: string;
+            profiling: components["schemas"]["ModelOverview"];
+            volatility: components["schemas"]["ModelOverview"];
+            /** Selection */
+            selection: string;
             /** Target Definition */
             target_definition: string;
-            /** Downside Event Definition */
-            downside_event_definition: string;
-            /** Version */
-            version: string;
-            /** Sha256 */
-            sha256: {
-                [key: string]: string;
-            };
-            /** Limitations */
-            limitations: string[];
-            /** Notes */
-            notes: string[];
         };
         /** ObservationDates */
         ObservationDates: {
@@ -722,64 +990,58 @@ export interface components {
             observation_months: number;
             /** Model Available */
             model_available: boolean;
+            /** Clustering Funds */
+            clustering_funds: number | null;
+            /** Income Funds */
+            income_funds: number | null;
             /** Methodology */
             methodology: string;
             /** Limitations */
             limitations: string[];
         };
-        /** Prediction */
-        Prediction: {
-            /** Fund Id */
-            fund_id: string;
-            /** Fund Name */
-            fund_name: string;
-            /** Fund Category */
-            fund_category: string | null;
-            /**
-             * Observation Date
-             * Format: date
-             */
-            observation_date: string;
-            /**
-             * Forecast Start Date
-             * Format: date
-             */
-            forecast_start_date: string;
-            /**
-             * Forecast End Date
-             * Format: date
-             */
-            forecast_end_date: string;
-            /** Target Definition */
-            target_definition: string;
-            /** Regression Nav Change Pct */
-            regression_nav_change_pct: number;
-            /** Classification Downside Score */
-            classification_downside_score: number;
-            /** Classification Decision Threshold */
-            classification_decision_threshold: number;
-            /** Predicted Downside Event */
-            predicted_downside_event: boolean;
-            /** Downside Event Definition */
-            downside_event_definition: string;
-            /** Components */
-            components: {
-                [key: string]: components["schemas"]["Component"][];
-            };
-            /** Model Version */
-            model_version: string;
-            /** Missing Features */
-            missing_features: string[];
-            /** Limitations */
-            limitations: string[];
-            data_freshness: components["schemas"]["Freshness"];
+        /** PeerMatch */
+        PeerMatch: {
+            fund: components["schemas"]["BehaviourPoint"];
+            /** Distance */
+            distance: number;
         };
-        /** PredictionRequest */
-        PredictionRequest: {
-            /** Fund Id */
-            fund_id: string;
-            /** Observation Date */
-            observation_date?: string | null;
+        /** PeerProfile */
+        PeerProfile: {
+            fund: components["schemas"]["BehaviourPoint"];
+            profile: components["schemas"]["ClusterSummary"];
+            /** Peers */
+            peers: components["schemas"]["PeerMatch"][];
+        };
+        /** RegressionEvaluation */
+        RegressionEvaluation: {
+            /** Name */
+            name: string;
+            /** Model */
+            model: string;
+            /** Version */
+            version: string;
+            /** Features */
+            features: string[];
+            /**
+             * Release Origin
+             * Format: date
+             */
+            release_origin: string;
+            /** Historical Origins */
+            historical_origins: string[];
+            /** Evaluation */
+            evaluation: components["schemas"]["EvaluationRow"][];
+            /** Validation */
+            validation: components["schemas"]["EvaluationRow"][];
+            /** Selection */
+            selection: string;
+            /** Maximum Shap Reconstruction Error */
+            maximum_shap_reconstruction_error: number;
+            /** Importance */
+            importance: {
+                [key: string]: string | number;
+            }[];
+            example_explanation: components["schemas"]["VolatilityExplanation"];
         };
         /** ValidationError */
         ValidationError: {
@@ -789,6 +1051,51 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** VolatilityExplanation */
+        VolatilityExplanation: {
+            /** Fund Id */
+            fund_id: string;
+            /**
+             * Observation Date
+             * Format: date
+             */
+            observation_date: string;
+            /** Model Version */
+            model_version: string;
+            /** Prediction Pp */
+            prediction_pp: number;
+            /** Expected Value Pp */
+            expected_value_pp: number;
+            /** Reconstruction Error */
+            reconstruction_error: number;
+            /** Tolerance */
+            tolerance: number;
+            /**
+             * Contribution Units
+             * @constant
+             */
+            contribution_units: "percentage points";
+            /** Contributions */
+            contributions: components["schemas"]["FeatureContribution"][];
+            /** Strongest Positive */
+            strongest_positive: components["schemas"]["FeatureContribution"][];
+            /** Strongest Negative */
+            strongest_negative: components["schemas"]["FeatureContribution"][];
+            /** Summary */
+            summary: string;
+        };
+        /** VolatilityPoint */
+        VolatilityPoint: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Volatility Pp */
+            volatility_pp: number | null;
+            /** Drawdown Pct */
+            drawdown_pct: number | null;
         };
     };
     responses: never;
@@ -992,18 +1299,16 @@ export interface operations {
             };
         };
     };
-    predict_api_v1_predict_post: {
+    clusters_api_v1_clusters_get: {
         parameters: {
-            query?: never;
+            query?: {
+                observation_date?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PredictionRequest"];
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -1011,7 +1316,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Prediction"];
+                    "application/json": components["schemas"]["ClusterSnapshot"];
                 };
             };
             /** @description Validation Error */
@@ -1025,18 +1330,14 @@ export interface operations {
             };
         };
     };
-    explain_api_v1_explain_post: {
+    cluster_dates_api_v1_clusters_observation_dates_get: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ExplanationRequest"];
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -1044,7 +1345,51 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Explanation"];
+                    "application/json": string[];
+                };
+            };
+        };
+    };
+    cluster_metrics_api_v1_clusters_metrics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClusterMetric"][];
+                };
+            };
+        };
+    };
+    cluster_funds_api_v1_clusters__cluster_id__funds_get: {
+        parameters: {
+            query?: {
+                observation_date?: string | null;
+            };
+            header?: never;
+            path: {
+                cluster_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BehaviourPoint"][];
                 };
             };
             /** @description Validation Error */
@@ -1054,6 +1399,273 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    profile_api_v1_funds__fund_id__profile_get: {
+        parameters: {
+            query?: {
+                observation_date?: string | null;
+            };
+            header?: never;
+            path: {
+                fund_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BehaviourPoint"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    historical_volatility_api_v1_funds__fund_id__volatility_history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fund_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VolatilityPoint"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    peers_api_v1_funds__fund_id__peers_get: {
+        parameters: {
+            query?: {
+                observation_date?: string | null;
+            };
+            header?: never;
+            path: {
+                fund_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeerProfile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    volatility_funds_api_v1_volatility_funds_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForecastFund"][];
+                };
+            };
+        };
+    };
+    volatility_dates_api_v1_volatility_observation_dates_get: {
+        parameters: {
+            query?: {
+                fund_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forecast_api_v1_volatility_predict_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForecastRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Forecast"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    explanation_api_v1_volatility_explain_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForecastRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VolatilityExplanation"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forecast_comparison_api_v1_volatility_compare_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForecastComparisonRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForecastComparison"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    volatility_metrics_api_v1_volatility_metrics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegressionEvaluation"];
                 };
             };
         };
@@ -1159,26 +1771,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Models"];
-                };
-            };
-        };
-    };
-    metrics_api_v1_metrics_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Metrics"];
                 };
             };
         };

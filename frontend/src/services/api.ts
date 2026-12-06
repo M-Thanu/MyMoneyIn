@@ -75,10 +75,37 @@ export const api = {
     request<Schema["ObservationDates"]>(fund(id) + "/observation-dates", {
       signal,
     }),
-  predict: (body: Schema["PredictionRequest"]) =>
-    request<Schema["Prediction"]>("/predict", { body }),
-  explain: (body: Schema["ExplanationRequest"]) =>
-    request<Schema["Explanation"]>("/explain", { body }),
+  clusterDates: (signal?: AbortSignal) =>
+    request<string[]>("/clusters/observation-dates", { signal }),
+  clusters: (observation_date?: string, signal?: AbortSignal) =>
+    request<Schema["ClusterSnapshot"]>("/clusters", {
+      params: { observation_date },
+      signal,
+    }),
+  clusterMetrics: (signal?: AbortSignal) =>
+    request<Schema["ClusterMetric"][]>("/clusters/metrics", { signal }),
+  profile: (id: string, observation_date?: string, signal?: AbortSignal) =>
+    request<Schema["BehaviourPoint"]>(fund(id) + "/profile", {
+      params: { observation_date },
+      signal,
+    }),
+  peers: (id: string, observation_date: string, signal?: AbortSignal) =>
+    request<Schema["PeerProfile"]>(fund(id) + "/peers", {
+      params: { observation_date },
+      signal,
+    }),
+  volatilityHistory: (id: string, signal?: AbortSignal) =>
+    request<Schema["VolatilityPoint"][]>(fund(id) + "/volatility-history", {
+      signal,
+    }),
+  forecastFunds: (signal?: AbortSignal) =>
+    request<Schema["ForecastFund"][]>("/volatility/funds", { signal }),
+  predict: (body: Schema["ForecastRequest"]) =>
+    request<Schema["Forecast"]>("/volatility/predict", { body }),
+  explain: (body: Schema["ForecastRequest"]) =>
+    request<Schema["VolatilityExplanation"]>("/volatility/explain", { body }),
+  forecastComparison: (body: Schema["ForecastComparisonRequest"]) =>
+    request<Schema["ForecastComparison"]>("/volatility/compare", { body }),
   compare: (body: Schema["ComparisonRequest"]) =>
     request<Schema["Comparison"]>("/compare", { body }),
   market: (signal?: AbortSignal) =>
@@ -88,7 +115,7 @@ export const api = {
   models: (signal?: AbortSignal) =>
     request<Schema["Models"]>("/models", { signal }),
   metrics: (signal?: AbortSignal) =>
-    request<Schema["Metrics"]>("/metrics", { signal }),
+    request<Schema["RegressionEvaluation"]>("/volatility/metrics", { signal }),
   dataset: (signal?: AbortSignal) =>
     request<Schema["Dataset"]>("/dataset", { signal }),
 };

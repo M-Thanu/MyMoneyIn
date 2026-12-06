@@ -15,20 +15,20 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements*.txt
       - run: python -m pip install -r backend/requirements-dev.txt
-      - run: ruff check backend scripts
+      - run: ruff check backend scripts ml_research
       - run: python -m compileall -q backend scripts
       - run: python -m pytest backend/tests/test_utils.py -q
       - name: Check for authorized research inputs
         id: fixtures
         shell: bash
         run: |
-          if [[ -f artifacts/models.joblib && -f data/processed/integrated_fund_panel.csv && -f data/research/training_table.csv ]]; then
+          if [[ -f artifacts/behaviour_volatility/application/manifest.json && -f data/processed/integrated_fund_panel.csv && -f data/research/training_table.csv ]]; then
             echo "available=true" >> "$GITHUB_OUTPUT"
           else
             echo "available=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Real-artifact tests require authorized local inputs or a private CI checkout containing the inputs."
           fi
       - if: github.event_name != 'pull_request' && steps.fixtures.outputs.available == 'true'
-        run: python scripts/verify_artifacts.py
+        run: python -c "from backend.app.services.intelligence import check; from pathlib import Path; root = Path('artifacts/behaviour_volatility'); check(root); check(root / 'application')"
       - if: github.event_name != 'pull_request' && steps.fixtures.outputs.available == 'true'
         run: python -m pytest backend/tests/test_backend.py -q

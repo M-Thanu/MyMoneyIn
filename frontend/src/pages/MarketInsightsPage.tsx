@@ -1,4 +1,9 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Link, useSearchParams } from "react-router-dom";
+import { api } from "../services/api";
+import { intelligenceLink } from "../hooks/journey";
+import { featureText, marketKeys, marketText } from "../utils/interpretation";
 import {
   ArrowUpRight,
   CalendarDays,
@@ -152,10 +157,30 @@ function marketIndicators(history: Market, latest: Market): Indicator[] {
   ];
 }
 export default function MarketInsightsPage() {
+  const [params] = useSearchParams();
+  const fund = params.get("fund") ?? "";
+  const observed = params.get("date") ?? "";
+  const feature = params.get("feature") ?? "";
+  const indicator = marketKeys[feature];
+  const context = useQuery({
+    queryKey: ["report-explanation", fund, observed],
+    queryFn: () => api.explain({ fund_id: fund, observation_date: observed }),
+    enabled: !!(fund && observed && indicator),
+    retry: false,
+  });
+  const contribution = context.data?.contributions.find(
+    (item) => item.feature === feature,
+  );
+  const forecast = useQuery({
+    queryKey: ["report-forecast", fund, observed],
+    queryFn: () => api.predict({ fund_id: fund, observation_date: observed }),
+    enabled: !!(fund && observed && indicator),
+    retry: false,
+  });
   const latest = useMarket(),
     history = useMarketHistory(),
     dataset = useDataset();
-  const [range, setRange] = useState<Range>("1Y");
+  const [range, setRange] = useState<Range>(indicator ? "All" : "1Y");
   const entries =
     latest.data && history.data
       ? marketIndicators(history.data, latest.data)
@@ -170,6 +195,51 @@ export default function MarketInsightsPage() {
         description="Explore the Sri Lankan economic indicators and market benchmarks used in the forecasting research."
       />
       <div className="wrap content">
+        {fund && (
+          <Section title="Economic context for the fund report">
+            <Link
+              className="text-link"
+              to={
+                intelligenceLink(fund, observed) +
+                (indicator && observed
+                  ? "&forecast=1&explain=1#explanation"
+                  : "#outlook")
+              }
+            >
+              Return to Fund Intelligence
+            </Link>
+            <State loading={context.isFetching} error={context.error} />
+            {contribution && (
+              <div className="card panel">
+                <h3>{featureText(contribution).name}</h3>
+                <p>
+                  Forecast observation {dateLabel(observed)}. Input used by the
+                  model{" "}
+                  <strong>
+                    {typeof contribution.feature_value === "number"
+                      ? number(contribution.feature_value, 4)
+                      : (contribution.feature_value ?? "Missing")}
+                  </strong>
+                  .
+                </p>
+                {forecast.data?.economic_reference_date && (
+                  <p>
+                    Economic reference month{" "}
+                    {dateLabel(forecast.data.economic_reference_date, true)}.
+                    The model uses an earlier publication month.
+                  </p>
+                )}
+                <p>
+                  {featureText(contribution).explanation} Contribution{" "}
+                  <strong>{number(contribution.contribution_pp, 4)} pp</strong>.
+                </p>
+                <a href={"#" + encodeURIComponent(indicator)}>
+                  Go to indicator history
+                </a>
+              </div>
+            )}
+          </Section>
+        )}
         <Section
           title="Market overview"
           description="Historical monthly data from Sri Lankan financial publications."
@@ -252,7 +322,14 @@ export default function MarketInsightsPage() {
                     reconstructed: row?.reconstructed ?? false,
                   }));
                 return (
-                  <article className="card panel indicator" key={item.key}>
+                  <article
+                    className={
+                      "card panel indicator" +
+                      (item.key === indicator ? " indicator-highlight" : "")
+                    }
+                    id={item.key}
+                    key={item.key}
+                  >
                     <div className="split">
                       <h3>{item.name}</h3>
                       <button
@@ -281,6 +358,19 @@ export default function MarketInsightsPage() {
                       title={item.name}
                       unit={item.unit}
                     />
+                    <p>
+                      {marketText(
+                        item.key,
+                        chart.flatMap((point) =>
+                          point.value == null ? [] : [point.value],
+                        ),
+                      )}
+                    </p>
+                    <p className="muted">
+                      {Object.values(marketKeys).includes(item.key)
+                        ? "Earlier observations from this series are used as a volatility model input."
+                        : "This series provides market context and is excluded from the selected volatility model’s inputs."}
+                    </p>
                     <small className="muted">
                       {recent?.source ?? "Source unavailable"}
                       {recent && item.latest?.value == null
@@ -302,6 +392,12 @@ export default function MarketInsightsPage() {
                 {latest.data.notes.map((note) => (
                   <li key={note}>{note}</li>
                 ))}
+                <li>
+                  The volatility model uses earlier economic observations as
+                  inputs. Availability is approximated with a publication lag,
+                  and reconstructed economic values are excluded from
+                  forecasting.
+                </li>
               </ul>
             </div>
           </div>

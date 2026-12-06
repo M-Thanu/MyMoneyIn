@@ -1373,3 +1373,141 @@ summary {
     transition-duration: 0.01ms !important;
   }
 }
+
+.bounded-field {
+  max-width: 21rem;
+  margin-block: 0.8rem;
+}
+.chart-tooltip {
+  background: white;
+  border: 1px solid var(--border);
+  padding: 0.65rem;
+  border-radius: 0.6rem;
+  font-size: 0.82rem;
+}
+.controls-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+  gap: 1rem;
+  align-items: end;
+}
+.forecast-fund-options {
+  min-inline-size: 0;
+  max-height: 14rem;
+  overflow: auto;
+  border: 1px solid #d8dfd3;
+  border-radius: 0.65rem;
+  padding: 0.6rem;
+}
+.forecast-fund-options label {
+  display: flex;
+  align-items: start;
+  gap: 0.5rem;
+  font-weight: 400;
+  margin-block: 0.4rem;
+}
+.forecast-fund-options input[type="checkbox"] {
+  accent-color: #285b45;
+  width: 1rem;
+  min-height: 1rem;
+  flex: 0 0 1rem;
+  margin-top: 0.2rem;
+}
+.interpretation {
+  margin-block: 1rem;
+  border-left: 3px solid var(--gold);
+}
+.fund-actions {
+  display: grid;
+  gap: 0.5rem;
+}
+.hero-home h1 {
+  font-size: clamp(2.55rem, 4.2vw, 4.2rem);
+}
+.comparison-tray {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  padding: 0.65rem 1rem;
+  border-top: 1px solid #d9d8c6;
+  background: #f7f3e6;
+  color: #153c2d;
+}
+.comparison-tray a,
+.comparison-tray button {
+  text-decoration: underline;
+}
+.intelligence-report .grid,
+.intelligence-report .card {
+  margin-block: 0.7rem;
+}
+.intelligence-report .section {
+  scroll-margin-top: 6rem;
+}
+.report-print-brand {
+  display: none;
+}
+.indicator-highlight {
+  outline: 3px solid #b78e36;
+  scroll-margin-top: 6rem;
+}
+@media print {
+  .topbar,
+  .footer,
+  .skip,
+  .screen-only,
+  .intelligence-report button,
+  main > .hero {
+    display: none !important;
+  }
+  .report-print-brand {
+    display: block;
+    color: #153c2d;
+  }
+  .intelligence-report {
+    width: 100%;
+    margin: 0;
+  }
+  .intelligence-report .card,
+  .intelligence-report .recharts-wrapper {
+    break-inside: avoid;
+  }
+  .intelligence-report .grid {
+    display: block;
+  }
+  .intelligence-report a {
+    color: inherit;
+  }
+}
+.cluster-profile-card {
+  border-top: 3px solid #285b45;
+}
+.dashboard-distribution {
+  max-height: 19rem;
+  overflow: auto;
+}
+.dashboard-distribution button {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(3rem, 1fr) 2rem;
+  width: 100%;
+  align-items: center;
+  gap: 0.55rem;
+  text-align: left;
+  padding: 0.37rem;
+  border-radius: 0.35rem;
+}
+.dashboard-distribution button[aria-pressed="true"] {
+  background: #ede4cc;
+  outline: 1px solid #ad8a3c;
+}
+.dashboard-distribution meter {
+  width: 100%;
+}
+.forecast-lead {
+  border-inline-start: 0.24rem solid #a77520;
+  font-size: 1.08rem;
+}

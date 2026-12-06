@@ -63,6 +63,8 @@ class Coverage(BaseModel):
 
 class Overview(Coverage):
     model_available: bool
+    clustering_funds: int | None
+    income_funds: int | None
     methodology: str
     limitations: list[str]
 

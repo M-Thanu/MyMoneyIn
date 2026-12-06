@@ -39,13 +39,11 @@ describe("API client", () => {
     await api.explain({
       fund_id: "fund-a",
       observation_date: "2026-05-31",
-      task: "classification",
     });
-    expect(fetch.mock.calls[0][0]).toMatch(/\/api\/v1\/explain$/);
+    expect(fetch.mock.calls[0][0]).toMatch(/\/api\/v1\/volatility\/explain$/);
     expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
       fund_id: "fund-a",
       observation_date: "2026-05-31",
-      task: "classification",
     });
   });
   it("displays backend and connectivity failures", async () => {

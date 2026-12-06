@@ -3,7 +3,6 @@ from datetime import date
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .fund import FundId, FundRecord
-from .prediction import Prediction
 
 
 class ComparisonRequest(BaseModel):
@@ -27,7 +26,6 @@ class IndexPoint(BaseModel):
 
 class ComparedFund(BaseModel):
     fund: FundRecord
-    prediction: Prediction
     normalized_nav: list[IndexPoint]
 
 

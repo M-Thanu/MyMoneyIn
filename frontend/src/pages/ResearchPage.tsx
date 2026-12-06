@@ -1,250 +1,388 @@
-import { Link } from "react-router-dom";
-import {
-  ArrowRight,
-  ArrowUpRight,
-  BrainCircuit,
-  Database,
-  FileText,
-  Layers3,
-  Workflow,
-} from "lucide-react";
-import { useDataset, useMetrics, useModels } from "../hooks/queries";
 import { Hero } from "../components/layout/Hero";
-import { Dates, Section, Stat, State } from "../components/common/Display";
-import { Evaluation } from "../components/research/Evaluation";
-import { dateLabel, label, number } from "../utils/formatting";
-const construction = [
-  "Collect",
-  "Extract",
-  "Standardize",
-  "Integrate",
-  "Engineer features",
-  "Prepare model inputs",
-];
-const architecture = [
-  "Fund history and macroeconomic features",
-  "Fitted preprocessing",
-  "Regression and classification pipelines",
-  "Forecast outputs and local SHAP",
-];
-function Flow({ stages }: { stages: string[] }) {
+import {
+  Section,
+  State,
+  Stat,
+  TableScroll,
+  Dates,
+} from "../components/common/Display";
+import {
+  NamedBars,
+  ExplanationChart,
+} from "../components/charts/ResearchCharts";
+import {
+  useClusterMetrics,
+  useDataset,
+  useMetrics,
+  useModels,
+} from "../hooks/queries";
+import { dateLabel, number } from "../utils/formatting";
+import type { Schema } from "../types";
+
+function short(name: string, active: string) {
+  if (name === active) return "Expanded LightGBM (active)";
+  const labels: Record<string, string> = {
+    ensemble: "Archived LightGBM–XGBoost blend",
+    ewma: "EWMA",
+    persistence: "Persistence",
+    historical_median: "Historical median",
+  };
+  return labels[name] ?? name.split("/").slice(0, 3).join(" · ");
+}
+
+function MetricsTable({
+  rows,
+  active,
+  label,
+}: {
+  rows: Schema["EvaluationRow"][];
+  active: string;
+  label: string;
+}) {
   return (
-    <ol className="process flow">
-      {stages.map((stage) => (
-        <li key={stage}>
-          <Workflow size={18} />
-          <strong>{stage}</strong>
-        </li>
-      ))}
-    </ol>
+    <TableScroll label={label}>
+      <table>
+        <thead>
+          <tr>
+            <th>Model</th>
+            <th>N</th>
+            <th>MAE (pp)</th>
+            <th>RMSE (pp)</th>
+            <th>MSE (pp²)</th>
+            <th>Median error (pp)</th>
+            <th>Bias (pp)</th>
+            <th>R²</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.model}>
+              <th scope="row">{short(row.model, active)}</th>
+              <td>{row.n}</td>
+              <td>{number(row.mae, 4)}</td>
+              <td>{number(row.rmse, 4)}</td>
+              <td>{number(row.mse, 4)}</td>
+              <td>{number(row.median_absolute_error, 4)}</td>
+              <td>{number(row.bias, 4)}</td>
+              <td>{number(row.r2, 4)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </TableScroll>
   );
 }
+
 export default function ResearchPage() {
-  const data = useDataset(),
-    models = useModels(),
-    metrics = useMetrics();
+  const dataset = useDataset(),
+    clusters = useClusterMetrics(),
+    metrics = useMetrics(),
+    models = useModels();
+  const fit = clusters.data?.find(
+    (row) => row.fit_snapshot && row.components === 2,
+  );
+  const later =
+    clusters.data?.filter((row) => !row.fit_snapshot && row.components === 2) ??
+    [];
+  const evaluation =
+    metrics.data?.evaluation.filter((row) => row.date === "overall") ?? [];
+  const validation =
+    metrics.data?.validation.filter((row) => row.date === "overall") ?? [];
+  const active = metrics.data?.model ?? "";
+  const monthly =
+    metrics.data?.evaluation.filter(
+      (row) => row.model === active && row.date !== "overall",
+    ) ?? [];
   return (
     <>
       <Hero
-        title="Behind the Intelligence"
+        title="Methodology"
+        description="Data, model design, evaluation and limitations behind MyMoneyIn."
         art="research"
-        description="The dataset, models and evidence behind MyMoneyIn's Sri Lankan unit trust research."
       />
       <div className="wrap content">
-        <Section title="Explainable Dual-Ensemble Machine Learning for Unit Trust Performance and Downside Risk Forecasting in Sri Lanka">
-          <div className="card panel research-intro">
-            <BrainCircuit size={35} />
-            <div>
-              <p>
-                Past NAV changes describe what happened. MyMoneyIn tests whether
-                historical fund records and macroeconomic observations contain
-                information about later NAV changes. Machine learning was
-                selected to test nonlinear relationships and compare them
-                against conventional and naive baselines.
-              </p>
-              <p>
-                The original MyMoney project used an expert system to guide
-                investment suitability. MyMoneyIn is a data-driven forecasting
-                research project.
-              </p>
-            </div>
-          </div>
+        <Section title="Research objective">
+          <p>
+            Sri Lankan unit trusts can be difficult to compare across managers
+            and categories. MyMoneyIn uses two independent models: a Gaussian
+            mixture model describes historical behaviour, and a regression model
+            estimates future variability of monthly NAV changes for eligible
+            income funds.
+          </p>
         </Section>
-        <Section
-          title="Dataset construction"
-          description="The research combines monthly reports and statistical tables from Sri Lankan financial institutions into a custom fund panel."
-        >
-          <Flow stages={construction} />
+        <Section title="Dataset and preparation">
           <State
-            loading={data.isPending}
-            error={data.error}
-            retry={() => data.refetch()}
+            loading={dataset.isPending}
+            error={dataset.error}
+            retry={() => void dataset.refetch()}
           />
-          {data.data && (
+          {dataset.data && (
             <>
-              <p>{data.data.methodology}</p>
-              <div className="grid three">
-                {Object.entries(data.data.sources).map(([name, url]) => (
-                  <a
-                    className="card panel source-card"
-                    key={name}
-                    href={url}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    <span className="icon-badge">
-                      <FileText size={18} />
-                    </span>
-                    <strong>{name}</strong>
-                    <ArrowUpRight size={18} />
-                  </a>
-                ))}
+              <div className="grid four">
+                <Stat name="Panel rows" value={dataset.data.dimensions.rows} />
+                <Stat name="Fund keys" value={dataset.data.fund_count} />
+                <Stat name="Categories" value={dataset.data.category_count} />
+                <Stat name="Managers" value={dataset.data.manager_count} />
               </div>
-              <div className="grid four research-stats">
-                <Stat name="Fund identities" value={data.data.fund_count} />
-                <Stat
-                  name="Fund observation months"
-                  value={data.data.observation_months}
-                />
-                <Stat
-                  name="Integrated fund records"
-                  value={number(data.data.dimensions.rows, 0)}
-                />
-                <Stat
-                  name="Model inputs"
-                  value={models.data?.features.length ?? "—"}
-                />
-              </div>
-              <div className="count-strip">
-                <span>
-                  <Database size={17} /> <strong>2,750</strong> raw fund records
-                </span>
-                <span>
-                  <Layers3 size={17} /> <strong>1,923</strong> eligible labelled
-                  observations before splitting
-                </span>
-                <span>
-                  <BrainCircuit size={17} /> <strong>1,415</strong> fitted
-                  training observations in the supplied export
-                </span>
-              </div>
-              <p className="muted">
-                Fund coverage{" "}
+              <p>
+                {dataset.data.methodology}{" "}
                 <Dates
-                  start={data.data.first_observation_date}
-                  end={data.data.latest_observation_date}
+                  start={dataset.data.first_observation_date}
+                  end={dataset.data.latest_observation_date}
                 />
-                . Raw and labelled counts come from the data card. The fitted
-                count uses the notebook’s purged training split.
+                .
+              </p>
+              <ul>
+                {Object.entries(dataset.data.sources).map(([name, url]) => (
+                  <li key={name}>
+                    <a className="text-link" href={url}>
+                      {name}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              <p>
+                Missing months:{" "}
+                {dataset.data.missing_fund_months
+                  .map((day) => dateLabel(day, true))
+                  .join(", ") || "None"}
+                . Reconstructed macro observations:{" "}
+                {dataset.data.reconstructed_macro_months
+                  .map((day) => dateLabel(day, true))
+                  .join(", ") || "None"}
+                .
               </p>
             </>
           )}
         </Section>
-        <Section title="Machine learning architecture">
-          <Flow stages={architecture} />
+        <Section title="Clustering methodology">
+          <p>
+            Each fund contributes one row with its six-month mean monthly
+            change, sample volatility and drawdown. A standard scaler is fitted
+            on the training snapshot, and the two-component Gaussian mixture
+            assigns membership probabilities to each eligible observation.
+          </p>
           <State
-            loading={models.isPending}
-            error={models.error}
-            retry={() => models.refetch()}
+            loading={clusters.isPending}
+            error={clusters.error}
+            retry={() => void clusters.refetch()}
           />
+          {fit && (
+            <div className="grid four">
+              <Stat
+                name="Fitted funds"
+                value={fit.n}
+                detail={dateLabel(fit.date)}
+              />
+              <Stat
+                name="Fitted silhouette"
+                value={number(fit.silhouette, 4)}
+              />
+              <Stat
+                name="Davies–Bouldin"
+                value={number(fit.davies_bouldin, 4)}
+              />
+              <Stat
+                name="Calinski–Harabasz"
+                value={number(fit.calinski_harabasz, 2)}
+              />
+            </div>
+          )}
+          <NamedBars
+            title="Later snapshot silhouette scores"
+            unit="Silhouette"
+            rows={later.flatMap((row) =>
+              row.silhouette == null
+                ? []
+                : [{ label: dateLabel(row.date), value: row.silhouette }],
+            )}
+          />
+          <TableScroll label="GMM configuration results">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Evaluation type</th>
+                  <th>Components</th>
+                  <th>Funds</th>
+                  <th>Silhouette</th>
+                  <th>AIC</th>
+                  <th>BIC</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(clusters.data ?? []).map((row) => (
+                  <tr key={row.date + row.components}>
+                    <th scope="row">{dateLabel(row.date)}</th>
+                    <td>{row.fit_snapshot ? "Fitted" : "Later assignment"}</td>
+                    <td>{row.components}</td>
+                    <td>{row.n}</td>
+                    <td>{number(row.silhouette, 4)}</td>
+                    <td>{number(row.aic)}</td>
+                    <td>{number(row.bic)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableScroll>
+          <p>
+            Names reflect median historical volatility. Membership describes an
+            estimated similarity to a component.
+          </p>
+        </Section>
+        <Section
+          title="Volatility regression"
+          description="A single non-annualized volatility value for the full future window, in percentage points of monthly NAV change."
+        >
+          <p>
+            At month t, the predictor uses observed fund history and lagged
+            macro variables. Month t+1 is a buffer. The target is the sample
+            standard deviation of three simple NAV changes ending at t+2, t+3
+            and t+4. Rows with labels not yet observable at each training cutoff
+            are purged. Features and preprocessing are fitted using the
+            available training observations.
+          </p>
+          <p>
+            The research grid compared compact and expanded features, training
+            populations, target transforms and time weighting. The archived
+            ensemble uses two LightGBM components and one XGBoost component. The
+            active model was selected using chronological validation RMSE before
+            historical evaluation scores were compared.
+          </p>
+          <State loading={models.isPending} error={models.error} />
           {models.data && (
             <>
-              <div className="grid two">
-                {(["regression", "classification"] as const).map((task) => (
-                  <div className="card panel" key={task}>
-                    <h3>
-                      {task === "regression"
-                        ? "Performance forecast"
-                        : "Downside classification"}
-                    </h3>
-                    <ul className="component-list">
-                      {models.data?.[task].map((item) => (
-                        <li key={item.model}>
-                          <span>{item.model}</span>
-                          <strong>{number(item.weight)}</strong>
-                        </li>
-                      ))}
-                    </ul>
-                    <p>
-                      {task === "regression"
-                        ? models.data?.target_definition
-                        : models.data?.downside_event_definition}
-                    </p>
-                  </div>
-                ))}
-              </div>
-              <ul className="fine-print">
-                {models.data.notes.map((note) => (
-                  <li key={note}>{note}</li>
-                ))}
-              </ul>
-              <p>
-                Last training observation {dateLabel(models.data.training_last)}
-                . Downside model score cutoff {number(models.data.threshold)}.
+              <p className="notice">
+                {models.data.selection} Model version{" "}
+                {models.data.volatility.version}.
               </p>
-              <details className="model-details">
-                <summary>
-                  View the {models.data.features.length} model features
-                </summary>
-                <ul className="feature-columns">
-                  {models.data.features.map((item) => (
-                    <li key={item}>{label(item)}</li>
-                  ))}
-                </ul>
+              <details>
+                <summary>Active model inputs</summary>
+                <p>
+                  {models.data.volatility.features
+                    .map((item) => item.replaceAll("_", " "))
+                    .join(", ")}
+                  .
+                </p>
               </details>
             </>
           )}
         </Section>
-        <State
-          loading={metrics.isPending}
-          error={metrics.error}
-          retry={() => metrics.refetch()}
-        />
-        {metrics.data && <Evaluation metrics={metrics.data} />}
-        <Section
-          title="Explainable machine learning"
-          description="Local SHAP estimates how observed inputs shift the fitted model’s output from a historical background average. The contribution signs describe model behaviour and cannot establish causation."
-        >
-          <Flow
-            stages={[
-              "Historical background",
-              "Observed fund inputs",
-              "Signed feature contributions",
-              "Final prediction",
-            ]}
+        <Section title="Evaluation and baseline comparison">
+          <State
+            loading={metrics.isPending}
+            error={metrics.error}
+            retry={() => void metrics.refetch()}
           />
-          <Link className="text-link" to="/intelligence">
-            Explore a local explanation <ArrowRight size={16} />
-          </Link>
-        </Section>
-        <Section title="Research limitations">
-          <div className="card panel">
-            <ul>
-              {[
-                ...new Set([
-                  ...(models.data?.limitations ?? []),
-                  ...(data.data?.limitations ?? []),
-                  "The dataset has limited historical coverage and uses published monthly observations.",
-                  "Fund NAV changes may omit distributions included in total investment return.",
-                ]),
-              ].map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-            {data.data && (
+          {metrics.data && (
+            <>
+              <h3>Chronological validation</h3>
+              <MetricsTable
+                label="Chronological validation metrics"
+                rows={validation}
+                active={active}
+              />
+              <h3>Historical evaluation</h3>
+              <MetricsTable
+                label="Historical evaluation metrics"
+                rows={evaluation}
+                active={active}
+              />
+              <NamedBars
+                title="Historical RMSE comparison"
+                unit="RMSE (pp)"
+                rows={evaluation.map((row) => ({
+                  label: short(row.model, active),
+                  value: row.rmse,
+                }))}
+              />
+              <h3>Performance by evaluation month</h3>
+              <TableScroll label="Monthly active-model metrics">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Origin</th>
+                      <th>Sample size</th>
+                      <th>RMSE (pp)</th>
+                      <th>R²</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {monthly.map((row) => (
+                      <tr key={row.date}>
+                        <th scope="row">{dateLabel(row.date.slice(0, 10))}</th>
+                        <td>{row.n}</td>
+                        <td>{number(row.rmse, 4)}</td>
+                        <td>{number(row.r2, 4)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </TableScroll>
               <p>
-                Missing fund months:{" "}
-                {data.data.missing_fund_months
-                  .map((day) => dateLabel(day, true))
-                  .join(", ") || "None reported"}
-                . Reconstructed macro months:{" "}
-                {data.data.reconstructed_macro_months
-                  .map((day) => dateLabel(day, true))
-                  .join(", ") || "None reported"}
-                .
+                A negative R² means the prediction errors exceeded those from
+                using the mean of observed targets for that evaluation group. It
+                can vary strongly when the observed target spread is small.
               </p>
-            )}
-          </div>
+            </>
+          )}
+        </Section>
+        <Section title="SHAP explanations">
+          <p>
+            Permutation SHAP explains the active model after reversing the log
+            transform and clipping negative outputs. Global mean absolute values
+            summarize influence on the release snapshot. Local signed values
+            show what moved one forecast above or below the expected model
+            output.
+          </p>
+          {metrics.data && (
+            <>
+              <NamedBars
+                title="Global feature importance"
+                unit="Mean absolute SHAP (pp)"
+                rows={metrics.data.importance
+                  .slice(0, 10)
+                  .map((row) => ({
+                    label: String(row.feature).replaceAll("_", " "),
+                    value: Number(row.mean_abs_shap_pp),
+                  }))}
+              />
+              <div className="card panel">
+                <h3>Example local explanation</h3>
+                <p>
+                  Observation{" "}
+                  {dateLabel(metrics.data.example_explanation.observation_date)}
+                  .
+                </p>
+                <ExplanationChart
+                  explanation={metrics.data.example_explanation}
+                />
+              </div>
+            </>
+          )}
+        </Section>
+        <Section title="Limitations">
+          <ul>
+            <li>
+              Limited monthly history and small income-fund evaluation samples.
+            </li>
+            <li>
+              Repeated fund observations and overlapping forecast windows reduce
+              independence.
+            </li>
+            <li>
+              Release timestamps, future economic shifts, portfolio holdings and
+              dividend adjustments are incompletely observed.
+            </li>
+            <li>
+              Historical results vary across months. There is no untouched
+              independent future evaluation in this release.
+            </li>
+            <li>
+              Statistical baselines can be stronger. Error patterns do not
+              establish that unexpected market movements caused the errors.
+            </li>
+          </ul>
         </Section>
       </div>
     </>

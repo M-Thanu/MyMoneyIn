@@ -8,3 +8,9 @@
 *.ipynb
 **/.env
 *.log
+
+ml_research/archive
+frontend/node_modules
+frontend/dist
+frontend/test-results
+frontend/.npm-cache

@@ -1,81 +1,104 @@
+import { lazy, Suspense } from "react";
 import { Link } from "react-router-dom";
-import {
-  ArrowRight,
-  ChartNoAxesCombined,
-  Database,
-  Layers3,
-  Scale,
-  Sparkles,
-  Landmark,
-} from "lucide-react";
 import { Hero } from "../components/layout/Hero";
-import { Section, Stat, State, Change } from "../components/common/Display";
+import { Section, State, Stat } from "../components/common/Display";
 import { buttonVariants } from "../components/ui/Button";
 import { useMarket } from "../hooks/queries";
-import { dateLabel, number } from "../utils/formatting";
-const features = [
-  {
-    name: "Explore Funds",
-    route: "/funds",
-    art: "funds",
-    icon: ChartNoAxesCombined,
-    text: "Browse Sri Lankan unit trusts and explore their monthly NAV history.",
-  },
-  {
-    name: "Compare Funds",
-    route: "/compare",
-    art: "compare",
-    icon: Scale,
-    text: "Compare historical performance and experimental forecasts on a shared basis.",
-  },
-  {
-    name: "Market Insights",
-    route: "/market",
-    art: "market",
-    icon: Landmark,
-    text: "Explore the economic indicators used in the forecasting research.",
-  },
-];
+import { intelligenceLink, useJourney } from "../hooks/journey";
+import { number } from "../utils/formatting";
+const HomeClustering = lazy(
+  () => import("../components/charts/HomeClustering"),
+);
+
 export default function HomePage() {
+  const { recent } = useJourney();
   const market = useMarket();
   const macro = market.data?.macro.at(-1);
-  const benchmarks = market.data?.benchmarks ?? [];
+  const selected = recent[0]
+    ? "/funds/" + encodeURIComponent(recent[0].id)
+    : "/funds";
   return (
     <>
       <Hero
         home
         art="home"
-        eyebrow="Sri Lankan Financial Intelligence"
-        title={
-          <>
-            See beyond
-            <br />
-            <em>historical returns.</em>
-          </>
-        }
-        description="Explore Sri Lankan unit trusts. Understand historical performance, experimental NAV forecasts and downside signals with explainable machine learning."
+        eyebrow="Know Your Funds Better."
+        title="Understanding unit trust funds shouldn’t be complicated."
+        description="MyMoneyIn helps you understand how Sri Lankan unit trust funds behave, discover funds with similar characteristics and explore how their future fluctuations may change."
       >
         <div className="actions">
-          <Link to="/funds" className={buttonVariants({ variant: "gold" })}>
-            Explore Funds <ArrowRight size={17} />
+          <Link className={buttonVariants({ variant: "gold" })} to={selected}>
+            Understand a Fund
           </Link>
-          <a
-            href="#how-it-works"
-            className={buttonVariants({ variant: "outline" })}
-          >
-            How It Works
-          </a>
+          <Link className={buttonVariants({ variant: "outline" })} to="/funds">
+            Discover Funds
+          </Link>
         </div>
       </Hero>
       <div className="wrap content">
+        <Suspense fallback={<p role="status">Loading fund behaviour…</p>}>
+          <HomeClustering />
+        </Suspense>
+        <Section title="What would you like to explore?">
+          <div className="grid two">
+            {[
+              [
+                "Understand a particular fund",
+                "See how its unit value moved and how much monthly changes varied.",
+                selected,
+              ],
+              [
+                "Discover similar funds",
+                "Find funds whose historical patterns most closely match a fund you select.",
+                "/#clustering",
+              ],
+              [
+                "Explore future fluctuations",
+                "See how monthly changes in an eligible income fund might become more or less variable.",
+                recent[0]
+                  ? intelligenceLink(recent[0].id, recent[0].date)
+                  : "/intelligence",
+              ],
+              [
+                "Compare multiple funds",
+                "Explore differences over the same historical period.",
+                "/compare",
+              ],
+            ].map(([title, description, url]) => (
+              <article className="card panel" key={title}>
+                <h3>
+                  <Link to={url}>{title}</Link>
+                </h3>
+                <p>{description}</p>
+              </article>
+            ))}
+          </div>
+        </Section>
+        <Section
+          title="How MyMoneyIn works"
+          description="From complex financial data to understandable financial insights."
+        >
+          <div className="grid four">
+            {[
+              ["Discover", "Find a fund by name, manager or category."],
+              ["Understand", "Read the story behind its historical movements."],
+              [
+                "Anticipate",
+                "Explore estimates of future variability for eligible income funds.",
+              ],
+              ["Explain", "See which observed inputs shaped the estimate."],
+            ].map(([word, text]) => (
+              <div key={word}>
+                <h3>{word}</h3>
+                <p>{text}</p>
+              </div>
+            ))}
+          </div>
+        </Section>
         <Section
           title="Market snapshot"
-          description="Latest observations from the historical dataset."
-          action={
-            <Link className="text-link" to="/market">
-              View market insights <ArrowRight size={15} />
-            </Link>
-          }
+          description="Latest historical observations."
+          action={<Link to="/market">View Market Insights</Link>}
         >
           <State
             loading={market.isPending}
@@ -84,114 +107,34 @@ export default function HomePage() {
           />
           {market.data && (
             <div className="grid four">
-              {[
-                {
-                  name: "ASPI (year to date)",
-                  benchmark: "CSE All Share Index",
-                  description:
-                    "How the Colombo Stock Exchange All Share Price Index has changed since the start of the year.",
-                },
-                {
-                  name: "S&P Sri Lanka 20 (year to date)",
-                  benchmark: "S & P Sri Lanka 20",
-                  description:
-                    "How an index tracking 20 leading Sri Lankan stocks has changed since the start of the year.",
-                },
-              ].map(({ name, benchmark, description }) => {
-                const row = benchmarks.find(
-                  (item) => item.benchmark === benchmark,
-                );
-                return (
-                  <Stat
-                    key={benchmark}
-                    name={name}
-                    value={<Change value={row?.reported_first_return_pct} />}
-                    detail={
-                      <>
-                        <time dateTime={row?.date}>{dateLabel(row?.date)}</time>
-                        <span className="snapshot-definition">
-                          {description}
-                        </span>
-                      </>
-                    }
-                  />
-                );
-              })}
+              {market.data.benchmarks.map((item) => (
+                <Stat
+                  key={item.benchmark}
+                  name={item.benchmark}
+                  value={
+                    item.reported_first_return_pct == null
+                      ? "Unavailable"
+                      : number(item.reported_first_return_pct) + "%"
+                  }
+                  detail="Reported change since the start of the calendar year."
+                />
+              ))}
               <Stat
                 name="USD/LKR monthly average"
                 value={number(macro?.usd_lkr_avg)}
-                detail={
-                  <>
-                    <time dateTime={macro?.date}>{dateLabel(macro?.date)}</time>
-                    <span className="snapshot-definition">
-                      Sri Lankan rupees per US dollar, averaged over the month.
-                    </span>
-                  </>
-                }
+                detail="Sri Lankan rupees per US dollar, averaged over the month."
               />
               <Stat
                 name="91-day Treasury bill yield"
                 value={
                   macro?.tbill_91d_pct == null
-                    ? "—"
+                    ? "Unavailable"
                     : number(macro.tbill_91d_pct) + "%"
                 }
-                detail={
-                  <>
-                    <time dateTime={macro?.date}>{dateLabel(macro?.date)}</time>
-                    <span className="snapshot-definition">
-                      Annualized rate on a Sri Lankan government bill that
-                      matures in 91 days.
-                    </span>
-                  </>
-                }
+                detail="Reported yield on short-term government borrowing."
               />
             </div>
           )}
-        </Section>
-        <Section title="Explore MyMoneyIn">
-          <div className="grid three">
-            {features.map(({ name, route, art, icon: Icon, text }) => (
-              <article className="card feature-card" key={route}>
-                <div className="feature-image">
-                  <div className={"tile art-" + art} aria-hidden="true" />
-                </div>
-                <div>
-                  <span className="icon-badge">
-                    <Icon size={18} />
-                  </span>
-                  <h3>{name}</h3>
-                  <p>{text}</p>
-                  <Link to={route} className="text-link">
-                    Open {name} <ArrowRight size={15} />
-                  </Link>
-                </div>
-              </article>
-            ))}
-          </div>
-        </Section>
-        <Section title="How MyMoneyIn works" id="how-it-works">
-          <div className="process">
-            {[
-              { icon: Database, text: "Historical financial data" },
-              { icon: Layers3, text: "Machine learning models" },
-              {
-                icon: ChartNoAxesCombined,
-                text: "Performance and downside forecasts",
-              },
-              { icon: Sparkles, text: "Explainable insights" },
-            ].map(({ icon: Icon, text }) => (
-              <div key={text}>
-                <span className="icon-badge">
-                  <Icon size={19} />
-                </span>
-                <strong>{text}</strong>
-              </div>
-            ))}
-          </div>
-          <Link className="text-link" to="/research">
-            Explore the research <ArrowRight size={15} />
-          </Link>
         </Section>
       </div>
     </>

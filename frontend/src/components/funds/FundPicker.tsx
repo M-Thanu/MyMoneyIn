@@ -29,7 +29,7 @@ export function FundPicker({
           <input
             type="search"
             maxLength={120}
-            placeholder="Search by fund name"
+            placeholder="Search by fund name or manager"
             value={search}
             onChange={(event) => {
               setSearch(event.target.value);

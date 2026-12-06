@@ -2,7 +2,18 @@ import { useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import { ArrowRight, X } from "lucide-react";
-import { datesOptions, useComparison } from "../hooks/queries";
+import {
+  useClusters,
+  useComparison,
+  useForecastComparison,
+  useForecastFunds,
+} from "../hooks/queries";
+import { setComparison, useJourney } from "../hooks/journey";
+import {
+  comparisonText,
+  forecastText,
+  historical,
+} from "../utils/interpretation";
 import { api } from "../services/api";
 import { commonDates, inRange, monthSeries, type Range } from "../utils/dates";
 import { dateLabel, number } from "../utils/formatting";
@@ -23,6 +34,28 @@ import type { Comparison } from "../types";
 function ComparisonResults({ result }: { result: Comparison }) {
   const [range, setRange] = useState<Range>("All");
   const dates = result.common_history_dates;
+  const profiles = useClusters(result.observation_date);
+  const forecasts = useForecastFunds();
+  const forecast = useForecastComparison();
+  const insights = result.funds.map(({ fund, normalized_nav }) => ({
+    name: fund.fund_name,
+    history: historical(
+      normalized_nav
+        .filter((point) => inRange(point.date, result.observation_date, range))
+        .map((point) => ({ date: point.date, nav_per_unit: point.nav_index })),
+    ),
+    profile: profiles.data?.funds.find((item) => item.fund_id === fund.fund_id)
+      ?.cluster_name,
+  }));
+  const supported = result.funds.filter(({ fund }) =>
+    forecasts.data?.some(
+      (row) =>
+        row.fund_id === fund.fund_id &&
+        row.dates.includes(result.observation_date),
+    ),
+  );
+  const measure = (value: number | null, unit: string) =>
+    value === null ? "Unavailable" : number(value, 4) + " " + unit;
   const series = result.funds.map(({ fund }, index) => ({
     key: fund.fund_id,
     name: fund.fund_name,
@@ -61,48 +94,26 @@ function ComparisonResults({ result }: { result: Comparison }) {
       "6-month NAV change",
       result.funds.map(({ fund }) => <Change value={fund.return_6m_pct} />),
     ],
+    ["Observation date", result.funds.map(({ fund }) => dateLabel(fund.date))],
     [
-      "Predicted NAV change",
-      result.funds.map(({ prediction }) => (
-        <Change value={prediction.regression_nav_change_pct} />
-      )),
+      "Overall change in selected period",
+      insights.map((row) => measure(row.history.total, "%")),
     ],
     [
-      "Downside-event model score",
-      result.funds.map(({ prediction }) =>
-        number(prediction.classification_downside_score, 4),
-      ),
+      "Monthly volatility in selected period",
+      insights.map((row) => measure(row.history.volatility, "pp")),
     ],
     [
-      "Predicted downside decision",
-      result.funds.map(({ prediction }) =>
-        prediction.predicted_downside_event
-          ? "Event flagged"
-          : "Event unflagged",
-      ),
+      "Largest observed drawdown",
+      insights.map((row) => measure(row.history.drawdown, "%")),
     ],
     [
-      "Observation date",
-      result.funds.map(({ prediction }) =>
-        dateLabel(prediction.observation_date),
-      ),
+      "Increasing / decreasing months",
+      insights.map((row) => row.history.up + " / " + row.history.down),
     ],
     [
-      "Forecast period",
-      result.funds.map(({ prediction }) => (
-        <Dates
-          start={prediction.forecast_start_date}
-          end={prediction.forecast_end_date}
-        />
-      )),
-    ],
-    [
-      "Missing forecast inputs",
-      result.funds.map(({ prediction }) =>
-        prediction.missing_features.length
-          ? String(prediction.missing_features.length)
-          : "None reported",
-      ),
+      "Historical behaviour",
+      insights.map((row) => row.profile ?? "Unavailable at shared date"),
     ],
   ] as const;
   return (
@@ -112,6 +123,7 @@ function ComparisonResults({ result }: { result: Comparison }) {
         description="NAV per unit is indexed to 100 at the first shared observation. Narrowing the view preserves that base."
         action={<RangeControl value={range} onChange={setRange} />}
       >
+        <p className="notice">{comparisonText(insights)}</p>
         <div className="card panel">
           <p>
             Shared historical period{" "}
@@ -132,7 +144,7 @@ function ComparisonResults({ result }: { result: Comparison }) {
       </Section>
       <Section
         title="Comparison table"
-        description="Aligned historical observations and experimental forecasts. Downside scores have unverified probability calibration."
+        description="Aligned historical fund observations across categories."
       >
         <TableScroll label="Fund comparison table">
           <table className="comparison-table">
@@ -141,7 +153,14 @@ function ComparisonResults({ result }: { result: Comparison }) {
                 <th scope="col">Measure</th>
                 {result.funds.map(({ fund }) => (
                   <th key={fund.fund_id} scope="col">
-                    <Link to={"/funds/" + encodeURIComponent(fund.fund_id)}>
+                    <Link
+                      to={
+                        "/funds/" +
+                        encodeURIComponent(fund.fund_id) +
+                        "?date=" +
+                        result.observation_date
+                      }
+                    >
                       {fund.fund_name}
                     </Link>
                   </th>
@@ -149,13 +168,8 @@ function ComparisonResults({ result }: { result: Comparison }) {
               </tr>
             </thead>
             <tbody>
-              {rows.map(([name, items], index) => (
-                <tr
-                  className={
-                    index >= 5 && index <= 7 ? "forecast-row" : undefined
-                  }
-                  key={name}
-                >
+              {rows.map(([name, items]) => (
+                <tr key={name}>
                   <th scope="row">{name}</th>
                   {items.map((item, i) => (
                     <td key={result.funds[i].fund.fund_id}>{item}</td>
@@ -165,24 +179,89 @@ function ComparisonResults({ result }: { result: Comparison }) {
             </tbody>
           </table>
         </TableScroll>
-        {result.funds.some(
-          (item) => item.prediction.missing_features.length > 0,
-        ) && (
-          <p className="notice">
-            The fitted pipelines handled missing inputs. Counts are shown for
-            each fund.
-          </p>
+      </Section>
+      <Section title="How do their future fluctuations compare?">
+        <State
+          loading={forecasts.isPending || forecast.isPending}
+          error={forecasts.error || forecast.error}
+        />
+        {forecasts.data &&
+          result.funds
+            .filter(
+              ({ fund }) =>
+                !supported.some((row) => row.fund.fund_id === fund.fund_id),
+            )
+            .map(({ fund }) => (
+              <p key={fund.fund_id}>
+                {fund.fund_name} has no verified forecast on this shared date.
+                Its historical comparison remains available above.
+              </p>
+            ))}
+        {supported.length >= 2 ? (
+          <Button
+            onClick={() =>
+              forecast.mutate({
+                fund_ids: supported.map((row) => row.fund.fund_id),
+                observation_date: result.observation_date,
+              })
+            }
+          >
+            Compare forecasts at this date
+          </Button>
+        ) : (
+          forecasts.data && (
+            <p>
+              At least two funds need a verified forecast on the common date.
+            </p>
+          )
+        )}
+        {forecast.data && (
+          <>
+            <div className="grid two">
+              {forecast.data.forecasts.map((row) => (
+                <article className="card panel" key={row.fund_id}>
+                  <h3>{row.fund_name}</h3>
+                  <p>{forecastText(row)}</p>
+                  <p>
+                    Recent {measure(row.historical_volatility_pp, "pp")} · ML{" "}
+                    {measure(row.predicted_volatility_pp, "pp")} · EWMA{" "}
+                    {measure(row.ewma_volatility_pp, "pp")} · Change{" "}
+                    {measure(row.difference_pp, "pp")}
+                  </p>
+                  <p>
+                    Shared forecast period{" "}
+                    <Dates start={row.forecast_start} end={row.forecast_end} />
+                  </p>
+                </article>
+              ))}
+            </div>
+            <p>
+              These estimates use the same observation date and future window.
+              EWMA had lower historical RMSE than LightGBM. Both estimates are
+              experimental.
+            </p>
+          </>
         )}
       </Section>
     </>
   );
 }
-function CompareForm({ initial }: { initial: string[] }) {
+function CompareForm({
+  initial,
+  initialDate,
+}: {
+  initial: string[];
+  initialDate: string;
+}) {
   const [ids, setIds] = useState(initial);
-  const [date, setDate] = useState("");
+  const [date, setDate] = useState(initialDate);
   const query = useComparison();
   const dateQueries = useQueries({
-    queries: ids.map((id) => datesOptions(id)),
+    queries: ids.map((id) => ({
+      queryKey: ["history", id, {}],
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        api.history(id, {}, signal),
+    })),
   });
   const details = useQueries({
     queries: ids.map((id) => ({
@@ -192,18 +271,26 @@ function CompareForm({ initial }: { initial: string[] }) {
   });
   const ready = ids.length >= 2 && dateQueries.every((item) => item.isSuccess);
   const shared = ready
-    ? commonDates(dateQueries.map((item) => item.data?.observation_dates ?? []))
+    ? commonDates(
+        dateQueries.map(
+          (item) =>
+            item.data?.observations
+              .filter((row) => (row.nav_per_unit ?? 0) > 0)
+              .map((row) => row.date) ?? [],
+        ),
+      )
     : [];
   const issue =
     dateQueries.find((item) => item.error) ||
     details.find((item) => item.error);
   function update(next: string[]) {
     setIds(next);
+    setComparison(next);
     setDate("");
     query.reset();
   }
   function submit() {
-    if (ready && shared.length)
+    if (ready && shared.length && (!date || shared.includes(date)))
       query.mutate({ fund_ids: ids, observation_date: date || undefined });
   }
   return (
@@ -284,12 +371,22 @@ function CompareForm({ initial }: { initial: string[] }) {
                     {dateLabel(day)}
                   </option>
                 ))}
+                {date && !shared.includes(date) && (
+                  <option value={date}>
+                    Requested date unavailable — choose another month
+                  </option>
+                )}
               </select>
             </label>
             <div className="actions">
               <Button
                 type="submit"
-                disabled={!ready || !shared.length || query.isPending}
+                disabled={
+                  !ready ||
+                  !shared.length ||
+                  (!!date && !shared.includes(date)) ||
+                  query.isPending
+                }
               >
                 {query.isPending
                   ? "Generating comparison…"
@@ -308,12 +405,18 @@ function CompareForm({ initial }: { initial: string[] }) {
         </div>
       </section>
       <State loading={query.isPending} error={query.error} retry={submit} />
-      {query.data && <ComparisonResults result={query.data} />}
+      {query.data && (
+        <ComparisonResults
+          key={query.data.observation_date + ids.join(",")}
+          result={query.data}
+        />
+      )}
     </>
   );
 }
 export default function CompareFundsPage() {
   const [params] = useSearchParams();
+  const stored = useJourney().compare;
   const initial = [
     ...new Set(
       params.getAll("fund").filter((id) => id.length > 0 && id.length <= 160),
@@ -323,11 +426,15 @@ export default function CompareFundsPage() {
     <>
       <Hero
         title="Compare Funds"
-        description="Put historical NAV changes and experimental forecasts on a common observation basis."
+        description="Compare observed Sri Lankan fund histories on a common basis across categories."
         art="compare"
       />
       <div className="wrap content">
-        <CompareForm key={initial.join(",")} initial={initial} />
+        <CompareForm
+          key={params.toString()}
+          initial={initial.length ? initial : stored}
+          initialDate={params.get("date") ?? ""}
+        />
       </div>
     </>
   );

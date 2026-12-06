@@ -1,16 +1,58 @@
 import json
 import math
+
+import pandas as pd
+import numpy as np
 from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.services.model_service import metadata_from, positive_index
+from app.services.intelligence import check, difference_values
+from app.config import ARTIFACT_DIR
+from ml_research.features import EXPANDED
+from ml_research.clustering import snapshot
+from ml_research.features import PROFILE_FEATURES
 from app.utils.dates import month_end
-from app.utils.validation import FEATURES, MONTHLY_MACRO
+from app.utils.validation import MONTHLY_MACRO
 
 PREFIX = "/api/v1"
+
+
+def test_peers_use_fitted_scaler_and_common_date(client):
+    key = "asiasecuritiesdynamicincomefund"
+    date = "2026-10-31"
+    result = client.get(
+        f"{PREFIX}/funds/{key}/peers", params={"observation_date": date}
+    )
+    result.raise_for_status()
+    body = result.json()
+    service = app.state.profiles
+    points = service.at(pd.Timestamp(date).date())
+    keys = [
+        point["fund_id"]
+        for point in points["funds"]
+        if point["cluster_id"] == body["fund"]["cluster_id"]
+    ]
+    rows = snapshot(service.history, date).set_index("fund_key")
+    scaled = service.scaler.transform(rows.loc[keys, PROFILE_FEATURES])
+    expected = sorted(
+        (float(np.linalg.norm(value - scaled[keys.index(key)])), fund_id)
+        for value, fund_id in zip(scaled, keys)
+        if fund_id != key
+    )[:5]
+    assert [row["fund"]["fund_id"] for row in body["peers"]] == [r[1] for r in expected]
+    assert [row["distance"] for row in body["peers"]] == pytest.approx(
+        [r[0] for r in expected]
+    )
+    assert all(row["fund"]["observation_date"] == date for row in body["peers"])
+    assert (
+        client.get(
+            f"{PREFIX}/funds/{key}/peers?observation_date=2024-01-31"
+        ).status_code
+        == 404
+    )
 
 
 @pytest.fixture(scope="module")
@@ -37,39 +79,21 @@ def test_health_and_documentation(client):
     assert client.get("/docs").status_code == 200
     assert client.get("/redoc").status_code == 200
     paths = client.get("/openapi.json").json()["paths"]
-    expected = {
-        "/health",
-        "/api/v1/overview",
-        "/api/v1/funds",
-        "/api/v1/funds/categories",
-        "/api/v1/funds/managers",
-        "/api/v1/funds/{fund_id}",
-        "/api/v1/funds/{fund_id}/history",
-        "/api/v1/funds/{fund_id}/observation-dates",
-        "/api/v1/predict",
-        "/api/v1/explain",
-        "/api/v1/compare",
-        "/api/v1/market",
-        "/api/v1/market/history",
-        "/api/v1/models",
-        "/api/v1/metrics",
-        "/api/v1/dataset",
-    }
-    assert set(paths) == expected
+    assert "/api/v1/predict" not in paths and "/api/v1/explain" not in paths
+    assert "/api/v1/clusters" in paths
+    assert "/api/v1/volatility/predict" in paths
+    assert not hasattr(app.state, "model")
 
 
 def test_artifact_and_metadata(client, tmp_path):
-    model = app.state.model
-    assert tuple(model.features) == FEATURES
-    assert len(model.hashes["models.joblib"]) == 64
-    invalid = dict(model.metadata, features=[*FEATURES[:-1], "future_nav_2m"])
-    path = tmp_path / "metadata.json"
-    path.write_text(json.dumps(invalid))
-    with pytest.raises(ValueError, match="allowlist"):
-        metadata_from(path)
-    assert positive_index(type("ReversedClasses", (), {"classes_": [1, 0]})()) == 0
-    with pytest.raises(ValueError, match="label 1"):
-        positive_index(type("NoPositive", (), {"classes_": [0, 2]})())
+    root = ARTIFACT_DIR / "behaviour_volatility"
+    assert check(root)["version"] == "1.0.0"
+    assert check(root / "application")["sha256"]
+    assert app.state.volatility.meta["features"] == EXPANDED
+    (tmp_path / "model").write_text("modified")
+    (tmp_path / "manifest.json").write_text(json.dumps({"sha256": {"model": "0" * 64}}))
+    with pytest.raises(ValueError, match="Invalid research artifact"):
+        check(tmp_path)
 
 
 def test_dataset_and_leakage(client):
@@ -82,7 +106,7 @@ def test_dataset_and_leakage(client):
     september = data.eligible[data.eligible.date == date(2025, 9, 30)]
     assert september[list(MONTHLY_MACRO)].isna().all().all()
     assert "future_nav_2m" not in data.panel.columns
-    assert app.state.explanations.training_dates.max() == app.state.model.training_last
+    assert not any("cluster" in name for name in app.state.volatility.meta["features"])
 
 
 def test_fund_filters_and_pagination(client, ids):
@@ -130,93 +154,160 @@ def test_history_and_validation(client, ids):
     )
     assert client.get(f"{PREFIX}/funds/unknown-id").status_code == 404
     assert client.get(f"{PREFIX}/funds", params={"page_size": 101}).status_code == 422
+
+
+def test_clustering(client):
+    dates = client.get(f"{PREFIX}/clusters/observation-dates").json()
+    fit = client.get(
+        f"{PREFIX}/clusters", params={"observation_date": "2025-10-31"}
+    ).json()
+    latest = client.get(f"{PREFIX}/clusters").json()
+    assert latest["observation_date"] == dates[0]
+    assert fit["eligible_count"] == 75
+    assert sorted(item["size"] for item in fit["clusters"]) == [26, 49]
+    fund = fit["funds"][0]
+    assert sum(fund["membership"].values()) == pytest.approx(1)
+    assert max(fund["membership"], key=fund["membership"].get) == str(
+        fund["cluster_id"]
+    )
+    assert all(0 <= p <= 1 for p in fund["membership"].values())
+    members = client.get(
+        f"{PREFIX}/clusters/{fund['cluster_id']}/funds",
+        params={"observation_date": "2025-10-31"},
+    ).json()
+    assert fund in members
     assert (
-        client.post(f"{PREFIX}/predict", json={"fund_id": ids[0], "x": 1}).status_code
-        == 422
+        client.get(
+            f"{PREFIX}/funds/{fund['fund_id']}/profile",
+            params={"observation_date": "2025-10-31"},
+        ).json()
+        == fund
     )
     assert (
-        client.post(
-            f"{PREFIX}/predict",
-            json={"fund_id": ids[0], "observation_date": "2025-08-31"},
+        client.get(
+            f"{PREFIX}/clusters", params={"observation_date": "2024-01-31"}
         ).status_code
         == 404
     )
 
 
-def test_api_prediction_matches_notebook_pipelines(client, ids):
-    response = client.post(f"{PREFIX}/predict", json={"fund_id": ids[0]})
-    response.raise_for_status()
-    result = response.json()
-    model = app.state.model
+def get_income(client):
+    funds = client.get(f"{PREFIX}/volatility/funds").json()
+    return [item for item in funds if "2026-10-31" in item["dates"]]
+
+
+def test_prediction_consistency(client):
+    key = get_income(client)[0]["fund_id"]
+    result = client.post(f"{PREFIX}/volatility/predict", json={"fund_id": key}).json()
+    service = app.state.volatility
     observed = date.fromisoformat(result["observation_date"])
-    x = app.state.data.observation(ids[0], observed)[model.features]
-    reg, reg_other, reg_weight = model.metadata["regression"]
-    cls, cls_other, cls_weight = model.metadata["classification"]
-    first = model.models["cls", cls]
-    second = model.models["cls", cls_other]
-    expected_reg = reg_weight * model.models["reg", reg].predict(x)[0]
-    if reg_weight < 1:
-        expected_reg += (1 - reg_weight) * model.models["reg", reg_other].predict(x)[0]
-    expected_cls = (
-        cls_weight * first.predict_proba(x)[0, list(first.classes_).index(1)]
-        + (1 - cls_weight) * second.predict_proba(x)[0, list(second.classes_).index(1)]
+    _, rows = service.row(key, observed)
+    historic = pd.Series(rows.iloc[0][["return_lag_1m", "return_1m"]], dtype=float)
+    assert len(historic) == 2 and historic.notna().all()
+    nav = service.history[key].set_index("date").nav_per_unit
+    idx = [pd.Timestamp(month_end(observed, i)) for i in (-3, -2, -1, 0)]
+    assert result["historical_volatility_pp"] == pytest.approx(
+        (100 * nav.loc[idx].pct_change().dropna()).std()
     )
-    assert result["regression_nav_change_pct"] == pytest.approx(expected_reg)
-    assert result["classification_downside_score"] == pytest.approx(expected_cls)
-    assert result["predicted_downside_event"] == (
-        expected_cls >= model.metadata["threshold"]
+    assert result["predicted_volatility_pp"] == pytest.approx(
+        service.models[observed].predict(rows)[0]
     )
-    assert result["forecast_start_date"] == month_end(observed, 1).isoformat()
-    assert result["forecast_end_date"] == month_end(observed, 2).isoformat()
-    assert result["components"]["regression"][1]["output"] is None
+    assert result["predicted_volatility_pp"] >= 0
+    assert result["ewma_volatility_pp"] == pytest.approx(rows.iloc[0].ewma_volatility)
+    assert result["ml_minus_ewma_pp"] == pytest.approx(
+        result["predicted_volatility_pp"] - result["ewma_volatility_pp"]
+    )
+    assert result["difference_pp"] == pytest.approx(
+        result["predicted_volatility_pp"] - result["historical_volatility_pp"]
+    )
+    assert result["relative_change_pct"] == pytest.approx(
+        100 * result["difference_pp"] / result["historical_volatility_pp"]
+    )
+    assert result["forecast_start"] == month_end(observed, 2).isoformat()
+    assert result["forecast_end"] == month_end(observed, 4).isoformat()
+    assert pd.isna(rows.iloc[0].target_volatility)
+    assert (
+        difference_values(0, 1)[1] is None
+        and difference_values(0.00001, 0.00002)[2] == "similar"
+    )
+
+
+def test_invalid_forecast_scope(client):
+    url = f"{PREFIX}/volatility/predict"
+    income = get_income(client)[0]["fund_id"]
+    other = next(
+        entry["fund_id"]
+        for entry in app.state.data.fund_records(app.state.data.latest)
+        if entry["fund_category"] != "OPEN-ENDED INCOME FUNDS"
+        and not app.state.volatility.dates(entry["fund_id"])
+    )
+    assert client.post(url, json={"fund_id": other}).status_code == 422
+    assert client.post(url, json={"fund_id": "unknown"}).status_code == 404
+    assert (
+        client.post(
+            url, json={"fund_id": income, "observation_date": "2026-10-01"}
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            url, json={"fund_id": income, "observation_date": "bad"}
+        ).status_code
+        == 422
+    )
 
 
 def test_comparison(client, ids):
     response = client.post(f"{PREFIX}/compare", json={"fund_ids": ids[:2]})
     response.raise_for_status()
     result = response.json()
-    dates = [
-        set(
-            client.get(f"{PREFIX}/funds/{key}/observation-dates").json()[
-                "observation_dates"
-            ]
-        )
-        for key in ids[:2]
-    ]
-    assert result["observation_date"] == max(set.intersection(*dates))
     for fund in result["funds"]:
-        assert fund["prediction"]["observation_date"] == result["observation_date"]
+        assert "prediction" not in fund
         assert fund["normalized_nav"][0]["nav_index"] == 100
         assert [row["date"] for row in fund["normalized_nav"]] == result[
             "common_history_dates"
         ]
-    invalid = client.post(f"{PREFIX}/compare", json={"fund_ids": [ids[0], ids[0]]})
-    assert invalid.status_code == 422
-
-
-@pytest.mark.parametrize("task", ["regression", "classification"])
-def test_shap_additivity(client, ids, task):
-    predicted = client.post(f"{PREFIX}/predict", json={"fund_id": ids[0]}).json()
-    payload = {
-        "fund_id": ids[0],
-        "observation_date": predicted["observation_date"],
-        "task": task,
-    }
-    response = client.post(f"{PREFIX}/explain", json=payload)
-    response.raise_for_status()
-    result = response.json()
-    assert result["status"] == "available", result
-    assert 0 < result["background_rows"] <= 30
-    assert result["additivity_error"] <= 1e-6
-    total = result["base_value"] + math.fsum(
-        c["contribution"] for c in result["contributions"]
+    assert (
+        client.post(
+            f"{PREFIX}/compare", json={"fund_ids": [ids[0], ids[0]]}
+        ).status_code
+        == 422
     )
-    field = {
-        "regression": "regression_nav_change_pct",
-        "classification": "classification_downside_score",
-    }[task]
-    assert total == pytest.approx(predicted[field], abs=1e-6)
-    assert client.post(f"{PREFIX}/explain", json=payload).json() == result
+    keys = [f["fund_id"] for f in get_income(client)[:2]]
+    forecast = client.post(
+        f"{PREFIX}/volatility/compare",
+        json={"fund_ids": keys, "observation_date": "2026-10-31"},
+    )
+    forecast.raise_for_status()
+    assert len(forecast.json()["forecasts"]) == len(forecast.json()["nav_history"]) == 2
+
+
+@pytest.mark.parametrize("observed", ["2026-10-31", "2025-12-31"])
+def test_shap_additivity(client, observed):
+    key = next(
+        item["fund_id"]
+        for item in client.get(f"{PREFIX}/volatility/funds").json()
+        if observed in item["dates"]
+    )
+    payload = {"fund_id": key, "observation_date": observed}
+    result = client.post(f"{PREFIX}/volatility/explain", json=payload)
+    result.raise_for_status()
+    value = result.json()
+    predicted = client.post(f"{PREFIX}/volatility/predict", json=payload).json()
+    assert value["expected_value_pp"] + math.fsum(
+        x["contribution_pp"] for x in value["contributions"]
+    ) == pytest.approx(predicted["predicted_volatility_pp"], abs=1e-6)
+    assert value["reconstruction_error"] <= value["tolerance"]
+    assert client.post(f"{PREFIX}/volatility/explain", json=payload).json() == value
+    if predicted["historical_demonstration"]:
+        root = ARTIFACT_DIR / "behaviour_volatility"
+        archive = pd.read_csv(
+            root / "regression/test_predictions.csv", parse_dates=["date"]
+        )
+        match = archive.loc[archive.fund_key.eq(key) & archive.date.eq(observed)]
+        assert predicted["predicted_volatility_pp"] == pytest.approx(
+            match[app.state.volatility.meta["model"]].iloc[0]
+        )
 
 
 def test_market_and_metrics(client):
@@ -227,11 +318,9 @@ def test_market_and_metrics(client):
     ).json()
     assert historical["macro"][0]["macro_reconstructed_later"]
     assert len(historical["benchmarks"]) == 2
-    metrics = client.get(f"{PREFIX}/metrics").json()
-    assert metrics["test_start"] == "2026-05-31"
-    assert metrics["test_end"] == "2026-08-31"
-    regression = next(
-        r for r in metrics["records"] if r["task"] == "reg" and r["model"] == "Ensemble"
-    )
-    assert regression["R2"] < 0 and regression["accuracy"] is None
-    assert client.get(f"{PREFIX}/models").json()["features"] == list(FEATURES)
+    metrics = client.get(f"{PREFIX}/volatility/metrics").json()
+    ranked = {
+        m["model"]: m["rmse"] for m in metrics["validation"] if m["date"] == "overall"
+    }
+    assert ranked[metrics["model"]] < ranked["ensemble"]
+    assert client.get(f"{PREFIX}/models").json()["volatility"]["features"] == EXPANDED

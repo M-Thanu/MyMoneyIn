@@ -2,13 +2,13 @@ import { Suspense, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { ArrowUpRight, Menu, Sprout, X } from "lucide-react";
 import { motion } from "motion/react";
+import { comparisonLink, toggleFund, useJourney } from "../../hooks/journey";
 const links = [
   ["/", "Home"],
-  ["/funds", "Explore Funds"],
+  ["/funds", "Discover Funds"],
   ["/intelligence", "Fund Intelligence"],
   ["/compare", "Compare Funds"],
   ["/market", "Market Insights"],
-  ["/research", "Behind the Intelligence"],
 ];
 const sources = [
   ["UTASL performance reports", "https://www.utasl.lk/performance-reports/"],
@@ -33,6 +33,8 @@ function Brand() {
 }
 export function Layout() {
   const location = useLocation();
+  const journey = useJourney();
+  const recent = journey.recent[0];
   const [menuPath, setMenuPath] = useState<string>();
   const open = menuPath === location.pathname;
   const toggle = useRef<HTMLButtonElement>(null);
@@ -69,13 +71,16 @@ export function Layout() {
             className={open ? "nav open" : "nav"}
           >
             {links.map(([to, name]) => {
+              const destination = to;
               const detail =
-                to === "/intelligence" &&
-                /^\/funds\/.+/.test(location.pathname);
+                (to === "/intelligence" &&
+                  /^\/intelligence\/.+/.test(location.pathname)) ||
+                (to === "/intelligence" &&
+                  location.pathname === "/intelligence");
               if (detail)
                 return (
                   <Link
-                    to={to}
+                    to={destination}
                     key={to}
                     aria-current="page"
                     onClick={() => setMenuPath(undefined)}
@@ -90,7 +95,7 @@ export function Layout() {
               return (
                 <NavLink
                   end
-                  to={to}
+                  to={destination}
                   key={to}
                   onClick={() => setMenuPath(undefined)}
                 >
@@ -128,11 +133,28 @@ export function Layout() {
           <Outlet />
         </Suspense>
       </motion.main>
+      {!!journey.compare.length && (
+        <aside
+          className="comparison-tray screen-only"
+          aria-label="Comparison tray"
+        >
+          <span>{journey.compare.length} of 5 funds selected</span>
+          <Link to={comparisonLink(journey.compare, recent?.date)}>
+            Open Compare Funds
+          </Link>
+          <button
+            type="button"
+            onClick={() => toggleFund(journey.compare.at(-1)!)}
+          >
+            Remove last added
+          </button>
+        </aside>
+      )}
       <footer className="footer">
         <div className="wrap footer-grid">
           <div>
             <Brand />
-            <p>Beyond Historical Returns</p>
+            <p>Know Your Funds Better.</p>
             <small>
               Explainable unit trust forecasting research for Sri Lanka.
             </small>
@@ -144,6 +166,7 @@ export function Layout() {
                 {name}
               </Link>
             ))}
+            <Link to="/methodology">Behind the Intelligence</Link>
           </div>
           <div>
             <strong>Data sources</strong>
