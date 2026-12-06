@@ -24,3 +24,6 @@ __pycache__/
 *.pem
 *.pfx
 *.key
+
+# Local verification evidence (contains source-derived API outputs)
+/verification-evidence/

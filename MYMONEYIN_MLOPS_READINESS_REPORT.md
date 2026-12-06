@@ -1,5 +1,7 @@
 # MyMoneyIn MLOps readiness report
 
+> **Deployment status update (6 December 2026):** the Azure plans below were superseded. Production runs in `env-mymoneyin-prod` / `mymoneyin-ml-api`; the `env-mymoneyin` staging environment was deleted. See the [Azure deployment report](MYMONEYIN_AZURE_DEPLOYMENT_REPORT.md).
+
 Status as of 6 December 2026. The production work was merged into `main` through pull request #1 (merge commit `ba9160a`, CI passing). GHCR publication is prepared on `main` as uncommitted local changes (section 18). No container image has been published, nothing has been deployed, and no Azure resources exist.
 
 ## 1. Current repository status

@@ -4,7 +4,16 @@
 
 The [final refinement report](MYMONEYIN_FINAL_REFINEMENT_REPORT.md) covers the interactive home-page clustering, Discover Funds dashboard and dedicated forecasting workflow.
 
-The [MLOps readiness report](MYMONEYIN_MLOPS_READINESS_REPORT.md) documents local MLflow, the code-only container, CI, and the inactive Azure release templates.
+The [final handover report](MYMONEYIN_FINAL_HANDOVER_REPORT.md) summarizes the whole project: data, models and results, MLOps, the Azure deployment and its verification. The [MLOps readiness report](MYMONEYIN_MLOPS_READINESS_REPORT.md) documents local MLflow, the code-only container and CI.
+
+## Live deployment
+
+| Component | URL |
+| --- | --- |
+| Web application (Azure Static Web Apps Free) | [nice-mud-0f8e5b800.8.azurestaticapps.net](https://nice-mud-0f8e5b800.8.azurestaticapps.net) |
+| Inference API (Azure Container Apps Consumption, scale to zero) | [mymoneyin-ml-api…/ready](https://mymoneyin-ml-api.purplewave-20ad45ea.eastasia.azurecontainerapps.io/ready) |
+
+The API scales to zero when idle, so the first request after a quiet period waits for a cold start; the frontend retries automatically. Deployment is manual with Azure CLI; automated continuous deployment is deferred. See the [Azure deployment report](MYMONEYIN_AZURE_DEPLOYMENT_REPORT.md) and the [template guide](deploy/azure/README.md).
 
 ## Run locally
 
@@ -42,4 +51,4 @@ The UI opens at [127.0.0.1:5173](http://127.0.0.1:5173). FastAPI exposes [Swagge
 | `notebooks/` | Historical research notebook |
 | `backend/tests/`, `frontend/e2e/` | API integration and browser tests |
 
-Historical performance relies on published NAV changes and may omit distributions. Forecasts are experimental estimates of variability and use an approximated publication lag. The provider redistribution position remains unresolved. Keep restricted files local or in authorized storage.
+Historical performance relies on published NAV changes and may omit distributions. Forecasts are experimental estimates of variability and use an approximated publication lag. The project owner has confirmed data-provider authorization for the cloud deployment; the correspondence is confidential and not part of this repository. Runtime data and model files are served from private Azure storage and are not committed or built into the image. Public release of the dataset is a separate, pending step.
