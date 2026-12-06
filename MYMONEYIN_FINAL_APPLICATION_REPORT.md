@@ -134,7 +134,7 @@ These excerpts came from the live local application.
 | Live HTTP | Health, GMM membership, income eligibility, forecasting and output-scale SHAP reconstruction verified. |
 | Artifact integrity | Research manifest verified at application startup and 15 selected application artifacts verified on activation. |
 | Frontend | 6 Vitest tests and 5 Playwright journeys passed. TypeScript, ESLint and npm dependency tree checks passed. Vite production build succeeded; Rollup removed two annotation comments from Zod. |
-| Docker | Configuration updated. Image build pending because the local Docker daemon was unavailable. |
+| Docker | Configuration updated. The image was later built, verified in CI and published to GHCR; see the [Azure deployment report](MYMONEYIN_AZURE_DEPLOYMENT_REPORT.md). |
 
 ## Files and deployment
 

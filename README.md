@@ -11,6 +11,7 @@ The [final handover report](MYMONEYIN_FINAL_HANDOVER_REPORT.md) summarizes the w
 | Component | URL |
 | --- | --- |
 | Web application (Azure Static Web Apps Free) | [nice-mud-0f8e5b800.8.azurestaticapps.net](https://nice-mud-0f8e5b800.8.azurestaticapps.net) |
+| Dataset documentation and reconstruction scripts | [https://github.com/M-Thanu/MyMoneyIn-Dataset](https://github.com/M-Thanu/MyMoneyIn-Dataset) |
 | Inference API (Azure Container Apps Consumption, scale to zero) | [mymoneyin-ml-api…/ready](https://mymoneyin-ml-api.purplewave-20ad45ea.eastasia.azurecontainerapps.io/ready) |
 
 The API scales to zero when idle, so the first request after a quiet period waits for a cold start; the frontend retries automatically. Deployment is manual with Azure CLI; automated continuous deployment is deferred. See the [Azure deployment report](MYMONEYIN_AZURE_DEPLOYMENT_REPORT.md) and the [template guide](deploy/azure/README.md).
@@ -51,4 +52,4 @@ The UI opens at [127.0.0.1:5173](http://127.0.0.1:5173). FastAPI exposes [Swagge
 | `notebooks/` | Historical research notebook |
 | `backend/tests/`, `frontend/e2e/` | API integration and browser tests |
 
-Historical performance relies on published NAV changes and may omit distributions. Forecasts are experimental estimates of variability and use an approximated publication lag. The project owner has confirmed data-provider authorization for the cloud deployment; the correspondence is confidential and not part of this repository. Runtime data and model files are served from private Azure storage and are not committed or built into the image. Public release of the dataset is a separate, pending step.
+Historical performance relies on published NAV changes and may omit distributions. Forecasts are experimental estimates of variability and use an approximated publication lag. The project owner has confirmed data-provider authorization for the cloud deployment; the correspondence is confidential and not part of this repository. Runtime data and model files are served from private Azure storage and are not committed or built into the image. The [MyMoneyIn Dataset repository](https://github.com/M-Thanu/MyMoneyIn-Dataset) documents the dataset (data card, dictionary, source references, extraction and validation) and provides scripts to rebuild it from the original UTASL and CBSL reports.

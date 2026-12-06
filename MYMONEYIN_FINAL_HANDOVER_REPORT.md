@@ -6,7 +6,7 @@
 | --- | --- |
 | Web application | [https://nice-mud-0f8e5b800.8.azurestaticapps.net](https://nice-mud-0f8e5b800.8.azurestaticapps.net) |
 | Production API | [https://mymoneyin-ml-api.purplewave-20ad45ea.eastasia.azurecontainerapps.io](https://mymoneyin-ml-api.purplewave-20ad45ea.eastasia.azurecontainerapps.io/ready) (interactive docs at `/docs`) |
-| Public dataset | Pending: prepared for Kaggle, awaiting final approval and upload (section 13) |
+| Dataset | [https://github.com/M-Thanu/MyMoneyIn-Dataset](https://github.com/M-Thanu/MyMoneyIn-Dataset) (section 13) |
 | Repository | [https://github.com/M-Thanu/MyMoneyIn](https://github.com/M-Thanu/MyMoneyIn) |
 | Status date | 6 December 2026 |
 
@@ -167,14 +167,17 @@ All commands are in the [template guide](deploy/azure/README.md) and the deploym
 
 `backend/` FastAPI service · `frontend/` React application · `ml_research/` research and activation pipeline · `deploy/azure/` Bicep templates · `.github/workflows/` CI and GHCR · `MyMoneyIn_Final_ML_Research.ipynb` research notebook (local; restricted data) · reports: architecture audit, ML implementation, application, user experience, MLOps readiness, Azure deployment.
 
-## 13. Dataset publication
+## 13. Dataset
 
-The final dataset package is prepared for Kaggle under the title **Sri Lankan Unit Trust Fund Panel 2024–2026**. It is kept locally in the Git-ignored `kaggle-publication/` folder and contains:
+The dataset is published at **[https://github.com/M-Thanu/MyMoneyIn-Dataset](https://github.com/M-Thanu/MyMoneyIn-Dataset)**. That repository contains:
 
-- `integrated_fund_panel.csv`, `macroeconomic_indicators.csv`, `market_benchmarks.csv`, `training_table.csv` and `source_manifest.csv`;
-- a combined `data_dictionary.csv` covering all 113 columns;
-- a dataset card covering sources and attribution, collection and preprocessing, missing values, limitations, reproducibility, SHA-256 checksums, and licence and permission.
+- the README;
+- the data card and data dictionary;
+- source references to UTASL and CBSL;
+- the extraction method and validation report;
+- a data availability statement;
+- the scripts and requirements needed to rebuild the integrated panel, training tables, macroeconomic indicators and benchmarks from the original reports.
 
-The three processed files are byte-identical to the inputs pinned in the deployed model release.
+It documents the panel used here: 2,717 × 48, 98 fund keys, January 2024–October 2026.
 
-Publication status: **pending**. Publication requires the owner's final approval and a manual upload with the owner's Kaggle account. The licence statement must reflect the permission granted by the data providers. The public URL will be recorded here and in the README after publication.
+The repository holds no CSV extracts and assigns no dataset licence. Its data availability statement leaves direct redistribution of the extracted UTASL and CBSL values subject to the providers' terms. The CSVs that the live application serves stay in private Azure storage. The SHA-256 values of the processed inputs are pinned in the model release manifest, so any reconstruction can be checked against the exact data the deployed model uses.
