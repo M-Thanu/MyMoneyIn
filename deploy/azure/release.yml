@@ -25,9 +25,12 @@ jobs:
       RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
       CONTAINER_APP: ${{ vars.AZURE_CONTAINER_APP }}
       BACKEND_IMAGE: ${{ inputs.image }}
+      APPROVED_IMAGE: ${{ vars.AZURE_APPROVED_IMAGE }}
     steps:
       - name: Accept only an immutable MyMoneyIn API digest
-        run: '[[ "$BACKEND_IMAGE" =~ ^ghcr\.io/m-thanu/mymoneyin-api@sha256:[0-9a-f]{64}$ ]]'
+        run: |
+          [[ "$BACKEND_IMAGE" =~ ^ghcr\.io/m-thanu/mymoneyin-api@sha256:[0-9a-f]{64}$ ]]
+          [[ "$BACKEND_IMAGE" == "$APPROVED_IMAGE" ]]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -48,6 +51,17 @@ jobs:
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       - name: Roll out the pinned image to the existing app
         run: az containerapp update -g "$RESOURCE_GROUP" -n "$CONTAINER_APP" --image "$BACKEND_IMAGE" --output none
+      - name: Verify HTTPS liveness and approved serving mode
+        run: |
+          origin="${VITE_API_URL%/}"
+          curl -fsS --retry 8 --retry-all-errors --retry-max-time 150 "$origin/live"
+          gate="$(az containerapp show -g "$RESOURCE_GROUP" -n "$CONTAINER_APP" --query "properties.template.containers[0].env[?name=='SERVING_AUTHORIZED'].value | [0]" -o tsv)"
+          if [[ "$gate" == true ]]; then
+            curl -fsS --retry 8 --retry-all-errors --retry-max-time 150 "$origin/ready"
+          else
+            test "$(curl -sS -o /dev/null -w '%{http_code}' "$origin/ready")" = 503
+            curl -sS "$origin/api/v1/overview" | jq -e '.code == "serving_disabled"'
+          fi
       - uses: Azure/static-web-apps-deploy@v1
         with:
           azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}
