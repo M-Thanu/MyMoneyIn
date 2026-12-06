@@ -1,0 +1,103 @@
+name: Publish API image to GHCR
+# Manual only. Re-runs CI, builds the code-only API image from main, verifies that
+# exact image, then pushes it. Deploy and roll back by digest, never by tag.
+on:
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: "Optional release version such as 1.0.0 (adds tag v1.0.0). Leave empty for a commit-only image."
+        required: false
+        default: ""
+      confirm:
+        description: "Type PUBLISH to push the verified image to ghcr.io/m-thanu/mymoneyin-api"
+        required: true
+permissions: {}
+concurrency:
+  group: ghcr-publish
+  cancel-in-progress: false
+env:
+  IMAGE: ghcr.io/m-thanu/mymoneyin-api
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require main, explicit confirmation and a valid version
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+          VERSION: ${{ inputs.release_version }}
+        run: |
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::Publish only from main (got $GITHUB_REF)."; exit 1; }
+          [ "$CONFIRM" = PUBLISH ] || { echo "::error::Type PUBLISH to confirm publication."; exit 1; }
+          if [ -n "$VERSION" ] && ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::release_version must look like 1.2.3."; exit 1
+          fi
+  ci:
+    needs: guard
+    permissions:
+      contents: read
+    uses: ./.github/workflows/backend-ci.yml
+  publish:
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      VERSION: ${{ inputs.release_version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the release tag, if any, points at this commit
+        if: env.VERSION != ''
+        run: |
+          tagged="$(git ls-remote --tags "https://github.com/$GITHUB_REPOSITORY.git" "refs/tags/v$VERSION^{}" "refs/tags/v$VERSION" | awk 'NR==1{print $1}')"
+          if [ -z "$tagged" ]; then
+            echo "::warning::Git tag v$VERSION does not exist. Create it on $GITHUB_SHA to keep source and image releases aligned."
+          elif ! git ls-remote --tags "https://github.com/$GITHUB_REPOSITORY.git" "refs/tags/v$VERSION^{}" "refs/tags/v$VERSION" | grep -q "^$GITHUB_SHA"; then
+            echo "::error::Git tag v$VERSION points at a different commit."; exit 1
+          fi
+      - name: Build the code-only image
+        run: |
+          docker build -f backend/Dockerfile \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=${VERSION:-sha-$GITHUB_SHA}" \
+            -t mymoneyin-api:candidate .
+      - name: Verify the exact image that will be pushed
+        run: bash scripts/verify_image.sh mymoneyin-api:candidate
+      - name: Log in to GHCR with the workflow token
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Refuse to overwrite existing tags
+        run: |
+          tags="sha-$GITHUB_SHA${VERSION:+ v$VERSION}"
+          for tag in $tags; do
+            if docker manifest inspect "$IMAGE:$tag" >/dev/null 2>&1; then
+              echo "::error::$IMAGE:$tag already exists. Published tags are never overwritten."; exit 1
+            fi
+          done
+          echo "TAGS=$tags" >> "$GITHUB_ENV"
+      - name: Push and record the immutable digest
+        run: |
+          for tag in $TAGS; do
+            docker tag mymoneyin-api:candidate "$IMAGE:$tag"
+            docker push --quiet "$IMAGE:$tag"
+          done
+          ref="$(docker image inspect "$IMAGE:sha-$GITHUB_SHA" --format '{{range .RepoDigests}}{{println .}}{{end}}' | grep "^$IMAGE@sha256:" | head -1)"
+          [[ "$ref" =~ ^ghcr\.io/m-thanu/mymoneyin-api@sha256:[0-9a-f]{64}$ ]] || { echo "::error::Could not read the pushed digest."; exit 1; }
+          {
+            echo "### Published $IMAGE"
+            echo
+            echo "| Field | Value |"
+            echo "| --- | --- |"
+            echo "| Deploy and roll back with | \`$ref\` |"
+            for tag in $TAGS; do echo "| Tag | \`$IMAGE:$tag\` |"; done
+            echo "| Source commit | \`$GITHUB_SHA\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice::Deploy with $ref"
+      - name: Log out
+        if: always()
+        run: docker logout ghcr.io

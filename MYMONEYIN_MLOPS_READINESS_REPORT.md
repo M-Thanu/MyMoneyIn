@@ -1,14 +1,14 @@
 # MyMoneyIn MLOps readiness report
 
-Status as of 6 December 2026. Branch `feature/fund-behaviour-volatility`, commit `ee93ec1`, pushed and passing GitHub Actions CI. Nothing has been merged into `main`, no container image has been published, nothing has been deployed, and no Azure resources exist.
+Status as of 6 December 2026. The production work was merged into `main` through pull request #1 (merge commit `ba9160a`, CI passing). GHCR publication is prepared on `main` as uncommitted local changes (section 18). No container image has been published, nothing has been deployed, and no Azure resources exist.
 
 ## 1. Current repository status
 
 | Item | State |
 | --- | --- |
-| Branch | `feature/fund-behaviour-volatility`, last commit `6ae78e2` (present on GitHub; `main` is at `618ad20`) |
+| Branch | `main` at `ba9160a`, identical to `origin/main` (merge of `feature/fund-behaviour-volatility` at `f9a9f07`) |
 | Repository visibility | **Public** on GitHub. Anything committed is world-readable. |
-| Working tree | 14 modified tracked files and 8 untracked paths (listed in section 4), all uncommitted |
+| Working tree | GHCR preparation changes listed in section 18, uncommitted |
 | Unrelated file | `tAPI backend and deployment configuration` (untracked file list from an earlier mistyped command). Left untouched. |
 | Local-only ref | `refs/codex/turn-diffs/checkpoints/...` from the previous agent. Not on the remote. Left untouched. |
 | Local Docker image | `mymoneyin-local:serving` (code-only production image) |
@@ -106,13 +106,13 @@ EWMA has a lower historical RMSE than the LightGBM model. The application presen
 
 ## 8. CI/CD workflow configuration
 
-`.github/workflows/backend-ci.yml` (Application CI) runs on push, pull request and manual dispatch on GitHub-hosted Ubuntu runners. Superseded runs are cancelled. It has three jobs:
+`.github/workflows/backend-ci.yml` (Application CI) runs on push, pull request and manual dispatch, and can be called by the publish workflow (`workflow_call`), on GitHub-hosted Ubuntu runners. Superseded runs are cancelled. It has three jobs:
 
 - **backend:** pip install and `pip check`, Ruff, compile check, unit and production-gate tests. Authorized artifact, dataset-hash, SHAP and full inference tests run only when the restricted inputs are present. A public checkout never has them, so the workflow prints a notice and uploads nothing.
 - **frontend:** `npm ci`, ESLint, `tsc`, Vitest, production build with a placeholder HTTPS API, a Static Web Apps configuration check and a check that the bundle uses the configured API origin.
-- **docker:** builds the image. Checks that it runs as UID 10001, contains only code (no `/inputs`, data, artifacts, archive or tests, and no non-code files), and has no XGBoost, CatBoost or `nvidia` packages. Starts it with the serving gate closed, then expects `/live` 200 and `/ready` and `/api/v1/funds` 503.
+- **docker:** builds the image and runs `scripts/verify_image.sh`, the same verifier the publish workflow uses (section 18).
 
-Playwright browser tests need the authorized API and data, so they run locally only. There is no automatic deployment and no retraining. The manual release workflow remains in `deploy/azure/release.yml`, outside `.github/workflows/`. It runs only on `main`, needs a typed `APPROVED`, uses the protected `azure-production` environment and OIDC login.
+Playwright browser tests need the authorized API and data, so they run locally only. There is no automatic deployment and no retraining. The manual Azure release workflow remains in `deploy/azure/release.yml`, outside `.github/workflows/`. It runs only on `main` and needs a typed `APPROVED`. It uses the protected `azure-production` environment and OIDC login, and deploys only a `ghcr.io/m-thanu/mymoneyin-api@sha256:` digest that was already published. It no longer builds or pushes images.
 
 ## 9. Docker build results
 
@@ -175,7 +175,7 @@ GitHub warns that `actions/checkout@v4` and `actions/setup-python@v5` target the
 
 ## 12. GitHub readiness
 
-The production changes are committed (`ee93ec1`) and pushed to the feature branch; `main` is unchanged. The CI workflow needs no secrets. Still to decide:
+The production changes are merged into `main` (pull request #1, `ba9160a`). The CI workflow needs no secrets; publishing uses only the built-in `GITHUB_TOKEN`. Still to decide:
 
 - The stray `tAPI backend and deployment configuration` file was left out of the commit and remains local.
 - `render.yaml` still points at the Dockerfile. With the code-only image, a Render service would need authorized mounts and `SERVING_AUTHORIZED=true`, so it stays in a 503 state. Keep it or remove it deliberately.
@@ -204,7 +204,7 @@ The templates are ready for review but not validated against Azure.
 1. **Data redistribution and serving permission (UTASL, CBSL).** This blocks any public deployment that returns data or forecasts.
 2. **Azure validation.** Install Azure CLI with Bicep, then run `az bicep build` and a what-if on an approved subscription. Measure scale-from-zero including image pull and file mount.
 3. **Access model.** Decide whether the public Static Web App can call a public API at all. An internal-only API is unreachable from ordinary browsers.
-4. **GHCR package visibility and retention policy.**
+4. **First GHCR publication.** The workflow is prepared but not committed or run. After it runs, choose the package visibility (section 18).
 5. **Local permissions.** Optional: clear `.pytest_cache` and `.ruff_cache`, owned by `CodexSandboxOffline`, so plain `docker build .` and the pytest cache work without workarounds.
 
 ## 16. Exact local startup commands
@@ -257,9 +257,139 @@ cd frontend && PLAYWRIGHT_PORT=5199 VITE_API_URL=http://127.0.0.1:8019 npx playw
 
 ## 17. Recommended next deployment step
 
-Open a pull request from `feature/fund-behaviour-volatility` to `main` for review (do not merge until approved). In parallel:
+Review and commit the GHCR preparation (section 18) on `main`, then let CI run. Publishing the first image is a separate, explicit decision: run the publish workflow and record the digest. In parallel:
 
 - Obtain a written answer on UTASL/CBSL redistribution and the permitted audience.
 - Install Azure CLI to compile the Bicep template offline.
 
 Only after both, create `rg-mymoneyin` and `env-mymoneyin` with logs destination `none` and a budget alert, and run the manual release workflow from `main`.
+
+## 18. GitHub Container Registry preparation
+
+Nothing has been published. The workflow below exists only as an uncommitted local file.
+
+### Image and workflow
+
+- **Image:** `ghcr.io/m-thanu/mymoneyin-api`. It is built from the verified `backend/Dockerfile` (160 MB compressed, CPU-only, code-only). New labels link it to `https://github.com/M-Thanu/MyMoneyIn` and record the source commit and version.
+- **Workflow:** `.github/workflows/publish-ghcr.yml`, triggered manually (`workflow_dispatch`) and never by a push. Its jobs run in this order:
+  1. **guard:** refuses any ref other than `main`, a confirmation other than `PUBLISH`, or a version that is not `X.Y.Z`. Inputs are passed through environment variables, not interpolated into the script.
+  2. **ci:** runs the full Application CI again through `workflow_call` (backend, frontend, Docker build and image verification). If any of these fail, nothing is published.
+  3. **publish:**
+     - Checks out with `persist-credentials: false`.
+     - If a version is given, checks that the Git tag `vX.Y.Z` (when it exists) points at this commit.
+     - Builds the image and runs `scripts/verify_image.sh` on **that exact image**.
+     - Logs in with `GITHUB_TOKEN` and refuses to overwrite any existing tag.
+     - Pushes the image, then writes the digest to the job summary.
+- **Permissions:**
+
+  | Scope | Permissions |
+  | --- | --- |
+  | Workflow default | `{}` |
+  | `ci` job | `contents: read` |
+  | `publish` job | `contents: read` and `packages: write` |
+
+  No personal access token, secret or third-party action is used. The checkout action is pinned to a full commit SHA.
+
+### Versioning
+
+| Reference | Example | Use |
+| --- | --- | --- |
+| Commit tag | `ghcr.io/m-thanu/mymoneyin-api:sha-<40-character commit>` | Every publish. Traceable to source. |
+| Release tag | `ghcr.io/m-thanu/mymoneyin-api:v1.0.0` | Only when `release_version` is given. Pairs with a Git tag `v1.0.0`. |
+| Digest | `ghcr.io/m-thanu/mymoneyin-api@sha256:<64 hex>` | **The only form used for deployment and rollback.** Immutable. |
+
+Tags are never overwritten, and there is no `latest` tag. To roll back, redeploy the previous digest together with the authorized input version it was verified against. `deploy/azure/release.yml` accepts only a digest that matches this pattern.
+
+### Security verification (`scripts/verify_image.sh`)
+
+The verifier is shared by CI and publication. It checks:
+
+- The image runs as UID 10001 (user `mymoneyin`), not root.
+- There is no `/inputs`, data, artifacts, `ml_research/archive`, tests, `.mlops` or `mlruns` path, and the application directory holds only `.py` files, `config.json` and the serving requirements.
+- A root-level scan of the whole filesystem finds:
+  - no notebooks, `joblib`/pickle files, databases (including MLflow), `.env` files, keys or certificates outside the Python installation;
+  - no MyMoneyIn dataset, model, archive or notebook names anywhere, including inside libraries.
+- No XGBoost, CatBoost, NVIDIA or MLflow packages are installed.
+- There are no credential-like environment variables (only the Python base image's public `GPG_KEY`) and no credential-like values in the image history. `APP_ENV=production` is set, and `SERVING_AUTHORIZED` is not baked in.
+- Started with defaults: `/live` returns 200, `/ready` returns 503, and `/api/v1/funds` returns 503 with `code: "serving_disabled"`.
+
+**Local results (6 December 2026).**
+
+- **The real image passed.** The first version of the scan wrongly flagged 14 files that ship inside Python libraries (joblib test pickles, lib2to3 grammar files); those generic patterns now skip the Python installation. A candidate image built from `main` with the publish workflow's labels also passed (160,112,625 bytes).
+- **Six deliberately broken images were each rejected:**
+  - a notebook in the application directory
+  - a fund dataset file in `/tmp`
+  - a model file hidden in `site-packages`
+  - a `GITHUB_TOKEN` environment variable
+  - `SERVING_AUTHORIZED=true` set in the image
+  - running as root
+- **Guard dry run:**
+  - Allowed: `main` with `PUBLISH`, with or without a version.
+  - Rejected: a feature branch, a lowercase confirmation, a `v1.0` version and an injection attempt.
+- **Workflow checks:** all three workflow files parse. All 26 embedded shell scripts pass `bash -n`, and the job order and permissions were checked. `actionlint` was not run (see blockers).
+
+### Node.js 20 deprecation
+
+The CI run on `ee93ec1` warned that `actions/checkout@v4`, `actions/setup-node@v4` and `actions/setup-python@v5` target Node.js 20.
+
+- **Versions now used:** CI uses `actions/checkout@v7`, `actions/setup-python@v7` and `actions/setup-node@v7`. The deploy template pins `azure/login` v3.1.0 and the same checkout and setup-node releases by SHA.
+- **Runtime:** every one of these declares `node24` in its `action.yml`.
+- **Breaking changes reviewed:**
+  - These releases need runner v2.327.1 or newer, which GitHub-hosted runners meet.
+  - `setup-node` v5+ caches package-manager files automatically. CI already sets `cache: npm`, and the release template disables caching.
+- `Azure/static-web-apps-deploy@v1` is a Docker action and has no Node.js runtime.
+
+### Visibility, storage and authentication
+
+These facts are from GitHub's documentation, checked 6 December 2026.
+
+| Topic | Facts |
+| --- | --- |
+| Default visibility | A newly published package is **private**. Visibility is not inherited from the repository, but access permissions are once the package is linked (the source label links it). Making a package public **cannot be undone**. |
+| Public package | Free storage and transfer. Anonymous pulls are allowed, so Azure needs no registry credential (leave `registryUsername` empty in `main.bicep`). Suitable because the image contains only code from this public repository. |
+| Private package | Container registry storage and bandwidth are currently free, with at least one month's notice before any change. Under the general Packages allowance, GitHub Free includes 500 MB of storage and 1 GB of transfer per month. Azure then needs a read-only token passed as `registryReadToken`. |
+| Publishing | The built-in `GITHUB_TOKEN` with `packages: write`. If a package with this name already exists but is not linked to the repository, grant the repository write access under the package's "Manage Actions access". |
+| Actions transfer | Free when authenticated with `GITHUB_TOKEN`. |
+
+### Expected cost
+
+| Item | Cost |
+| --- | --- |
+| Workflow runners | Standard GitHub-hosted `ubuntu-latest`, free for this public repository. Each publish re-runs CI (three jobs) plus one build-and-push job of a few minutes. |
+| GHCR storage | About 160 MB compressed per published version. Free while GHCR remains free, and always free if public. |
+| Other services | None: no paid runners, registry or scanners. |
+
+Delete superseded versions periodically if the package stays private.
+
+### Files changed in this stage (uncommitted)
+
+| File | Change |
+| --- | --- |
+| `.github/workflows/publish-ghcr.yml` | New manual publish workflow |
+| `scripts/verify_image.sh` | New shared image verifier |
+| `.github/workflows/backend-ci.yml` | `workflow_call` trigger; Node.js 24 action versions; Docker job uses the verifier |
+| `backend/Dockerfile` | OCI labels (source repository, title, description) |
+| `deploy/azure/release.yml` | Deploys a published digest only; no build or push; minimal permissions; actions pinned to Node.js 24 releases |
+| `deploy/azure/README.md` | Image name `mymoneyin-api`, deployment by digest, verified registry billing facts |
+| `MYMONEYIN_MLOPS_READINESS_REPORT.md` | This section and the status updates |
+
+### Triggering publication (after review and commit)
+
+1. Commit and push these changes to `main` and confirm that Application CI passes.
+2. Optional, for a release: create and push the Git tag on that commit:
+
+   ```bash
+   git tag -a v1.0.0 -m "MyMoneyIn API 1.0.0"
+   git push origin v1.0.0
+   ```
+
+3. On GitHub, open **Actions**, then **Publish API image to GHCR**, then **Run workflow**. Choose branch `main`, optionally set `release_version` (for example `1.0.0`), type `PUBLISH`, and run.
+4. When the run finishes, copy the `ghcr.io/m-thanu/mymoneyin-api@sha256:...` reference from the job summary. This is the value to deploy and keep for rollback.
+5. Under the package's settings on GitHub, decide on visibility. Keep it private, or make it public (irreversible) to allow credential-free pulls from Azure.
+
+### Remaining blockers for this stage
+
+- `actionlint` was blocked by the session's permission policy because it pulls a third-party image. To lint locally, run `docker run --rm -v "%CD%:/repo" -w /repo rhysd/actionlint:latest` yourself, or rely on GitHub's own validation when the workflow is pushed.
+- The publish workflow cannot be exercised end to end without publishing. Its first real run is the first publication.
+- Data redistribution permission, Azure validation and the access model are unchanged (section 15).
+

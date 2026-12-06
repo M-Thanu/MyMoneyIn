@@ -1,5 +1,10 @@
 name: Application CI
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  # Lets the GHCR publish workflow require a fresh, passing CI run first.
+  workflow_call:
 permissions:
   contents: read
 # Cancel superseded runs on the same branch to stay within free runner minutes.
@@ -13,8 +18,8 @@ jobs:
     env:
       PYTHONPATH: backend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
@@ -39,8 +44,8 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: npm
@@ -60,25 +65,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: docker build -f backend/Dockerfile -t mymoneyin-ci .
-      - name: Image is code-only and CPU-only
-        run: |
-          docker run --rm --entrypoint sh mymoneyin-ci -c '
-            set -e
-            test "$(id -u)" = 10001
-            test ! -e /inputs && test ! -e /srv/mymoneyin/data && test ! -e /srv/mymoneyin/artifacts
-            test ! -e /srv/mymoneyin/ml_research/archive && test ! -e /srv/mymoneyin/ml_research/tests
-            test -z "$(find /srv/mymoneyin -type f ! -name "*.py" ! -name config.json ! -name requirements-serving.txt)"
-            python -c "import importlib.util as u, sys; sys.exit(any(u.find_spec(m) for m in (\"xgboost\", \"catboost\", \"nvidia\")))"
-          '
-          docker image inspect mymoneyin-ci --format 'Image size: {{.Size}} bytes'
-      - name: Verify image starts with data serving blocked
-        run: |
-          docker run -d --name mymoneyin-ci -p 127.0.0.1:8000:8000 mymoneyin-ci
-          curl -fsS --retry 20 --retry-all-errors --retry-delay 2 http://127.0.0.1:8000/live
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/ready)" = 503
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/api/v1/funds)" = 503
-          curl -s http://127.0.0.1:8000/api/v1/funds | grep -q '"code":"serving_disabled"'
-      - if: always()
-        run: docker logs mymoneyin-ci || true
+      - name: Verify image is code-only, credential-free and starts with serving disabled
+        run: bash scripts/verify_image.sh mymoneyin-ci
+

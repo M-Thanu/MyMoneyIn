@@ -1,58 +1,52 @@
 # Inactive template. Install under .github/workflows only after authorization.
+# Deploys an image already published and verified by publish-ghcr.yml, by digest.
 name: Manual Azure release
 on:
   workflow_dispatch:
     inputs:
+      image:
+        description: "Image digest from the publish workflow, e.g. ghcr.io/m-thanu/mymoneyin-api@sha256:..."
+        required: true
       confirmation:
         description: Confirm approved data serving and Azure deployment
         required: true
-permissions:
-  contents: read
+permissions: {}
 jobs:
   release:
     if: inputs.confirmation == 'APPROVED' && github.ref == 'refs/heads/main'
     environment: azure-production
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
-      packages: write
       id-token: write
     env:
       VITE_API_URL: ${{ vars.VITE_API_URL }}
       RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
       CONTAINER_APP: ${{ vars.AZURE_CONTAINER_APP }}
+      BACKEND_IMAGE: ${{ inputs.image }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Accept only an immutable MyMoneyIn API digest
+        run: '[[ "$BACKEND_IMAGE" =~ ^ghcr\.io/m-thanu/mymoneyin-api@sha256:[0-9a-f]{64}$ ]]'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
+          package-manager-cache: false
       - name: Build frontend
         working-directory: frontend
         run: |
           case "$VITE_API_URL" in https://*) ;; *) exit 1 ;; esac
           npm ci
           npm run build
-      - name: Authenticate to GHCR
-        env:
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-      - name: Publish code-only image
-        id: image
-        run: |
-          image="ghcr.io/${GITHUB_REPOSITORY,,}"
-          tag="$image:$GITHUB_SHA"
-          docker build -f backend/Dockerfile -t "$tag" .
-          docker push "$tag"
-          ref="$(docker image inspect "$tag" --format '{{index .RepoDigests 0}}')"
-          echo "ref=$ref" >> "$GITHUB_OUTPUT"
-      - uses: azure/login@v2
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       - name: Roll out the pinned image to the existing app
-        env:
-          BACKEND_IMAGE: ${{ steps.image.outputs.ref }}
         run: az containerapp update -g "$RESOURCE_GROUP" -n "$CONTAINER_APP" --image "$BACKEND_IMAGE" --output none
       - uses: Azure/static-web-apps-deploy@v1
         with:
